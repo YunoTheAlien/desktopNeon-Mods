@@ -1,0 +1,47 @@
+# DesktopNeon mods
+
+Mods for DesktopNeon, the desktop companion. Find one you like, or send in your own.
+
+Only mods that work with DesktopNeon as it is now are listed here, each one checked before it goes in. DesktopNeon's
+Browse mods reads this directory. As the new mods design moves on, older mods come off the list.
+
+## Kinds of mod
+
+1. **Model packs** (`.neon-skin`): a whole character. One is worn at a time and replaces her look completely: her
+   animations, the points items hang from, her walker in Neoni's house and her personality.
+2. **Wearables** (`.neon-wear`): items laid over a model pack, such as a hat, a tail or shoes. Many can be worn at
+   once, layered, and what is worn is kept for each model pack.
+3. **Settings mods and drop-in packs** (`.neon-mod`): names, colours, her lines and numbers taken over or added to.
+4. **Code mods** (`.neon-code`): C# that DesktopNeon compiles and runs. It always asks before running one, and one that
+   reaches for more (starting programs, reading the keyboard, saved secrets) shows its warnings in its cog panel too.
+5. **Skills** (`.neon-skill`): know-how for a game, which she follows when she plays it.
+
+Older files named `.capri-*` still load; DesktopNeon reads them as the kinds above.
+
+A plug-in is a whole module that could be used on its own, with its own window (Neoni, Tamagotchi): a code mod marked
+`// kind: app`, listed under Plug-ins and off until you turn it on.
+
+How to make each is in MODDING.md, in DesktopNeon under Mainframe > Mods > Make a mod.
+
+## Sending in a mod
+
+1. Fork this repository.
+2. Add a folder under `mods/` named after your mod, holding the mod file and a short `README.md` saying what it does.
+3. Add a picture called `preview.png`, about 16:9, if you have one. It's what people see in Browse mods.
+4. Open a pull request. It's checked by hand before it's merged, and merging lists it.
+
+## For whoever merges
+
+Before each push, from this folder's top:
+
+```
+python -I tools/make-index.py
+python -I tools/make-tree.py
+```
+
+`index.json` gives Browse mods each mod's name, author and description; `tree.json` is the list she reads, with each
+file's git hash, so she checks every download against it. A release is laid out by `tools/make-release.py`.
+
+## Licences
+
+Each mod keeps its author's own licence; say yours in your mod's README. The tools in `tools/` are free to use.

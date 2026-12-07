@@ -1,0 +1,1709 @@
+// capri-mod: 1
+// id: russian-ui
+// name: Rusifikator
+// version: 1.0.0
+// author: Tvoi Protivnik помощник Opus 5.5
+// description: Русификатор Капри: переводит мейнфрейм, настройки, меню, кнопки, подсказки при наведении, названия и описания модов и скинов из каталога. Списки устройств, моделей и языков не трогает.
+
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Globalization;
+using System.IO;
+using System.Reflection;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Windows.Forms;
+using CapriDesktop;
+
+public class RussianUi : ICapriMod
+{
+    const BindingFlags Any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+    const BindingFlags Statics = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+    const BindingFlags AnyStatic = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+    // \u041c\u0435\u043d\u044e \u0441\u043e \u0441\u043f\u0438\u0441\u043a\u0430\u043c\u0438 \u0443\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432, \u043c\u043e\u0434\u0435\u043b\u0435\u0439 \u0438 \u044f\u0437\u044b\u043a\u043e\u0432 \u043d\u0435 \u0442\u0440\u043e\u0433\u0430\u0435\u043c: \u0438\u0445 \u043f\u0443\u043d\u043a\u0442\u044b \u043c\u043e\u0433\u0443\u0442 \u0431\u044b\u0442\u044c \u0437\u043d\u0430\u0447\u0435\u043d\u0438\u044f\u043c\u0438.
+    static readonly string[] SkipMenus = { "languageMenu", "modelMenu", "cloudMenu", "speechModelMenu", "micMenu", "speakerMenu", "mixInputMenu", "mixOutputMenu", "planMenu", "freeKeyMenu", "screenMenu" };
+    // \u041a\u043d\u043e\u043f\u043a\u0438-\u0441\u043f\u0438\u0441\u043a\u0438 \u043c\u0435\u0439\u043d\u0444\u0440\u0435\u0439\u043c\u0430 \u043f\u043e\u043a\u0430\u0437\u044b\u0432\u0430\u044e\u0442 \u0440\u0435\u0430\u043b\u044c\u043d\u044b\u0435 \u0437\u043d\u0430\u0447\u0435\u043d\u0438\u044f: \u0438\u0445 \u043d\u0435 \u043f\u0435\u0440\u0435\u0432\u043e\u0434\u0438\u043c \u0441\u043e\u0432\u0441\u0435\u043c, \u0438\u043d\u0430\u0447\u0435 \u0442\u0435\u043a\u0441\u0442 \u0434\u0451\u0440\u0433\u0430\u0435\u0442\u0441\u044f.
+    static readonly string[] KeyNames = { "mics", "speakers", "models", "languages", "speechModels", "screens", "mixInput", "mixOutput" };
+    static readonly CultureInfo Ru = new CultureInfo("ru-RU");
+    static readonly Regex VerRx = new Regex(@"^(.+?) (v\d+(?:\.\d+)*)$");
+    static readonly Regex ByRx = new Regex(@"^(?:([A-Z]{2,12})\. )?by ([^.]{1,60})\. (.+)$", RegexOptions.Singleline);
+    const string Me = "Tvoi Protivnik";
+
+    ICapriHost host;
+    Form window;
+    System.Windows.Forms.Timer timer;
+    string folder;
+    volatile bool stopped;
+    bool busy;
+    int ticks;
+    bool missingDirty;
+    FieldInfo hintsField, hintText;
+    bool hintsLooked;
+
+    readonly Dictionary<string, string> exact = new Dictionary<string, string>(StringComparer.Ordinal);
+    readonly Dictionary<string, string> upper = new Dictionary<string, string>(StringComparer.Ordinal);
+    readonly Dictionary<string, string> lists = new Dictionary<string, string>(StringComparer.Ordinal);
+    readonly List<KeyValuePair<string, string>> starts = new List<KeyValuePair<string, string>>();
+    readonly List<KeyValuePair<string, string>> ends = new List<KeyValuePair<string, string>>();
+    readonly Dictionary<string, string> cache = new Dictionary<string, string>(StringComparer.Ordinal);
+    readonly HashSet<string> ours = new HashSet<string>(StringComparer.Ordinal);
+    readonly HashSet<string> missing = new HashSet<string>(StringComparer.Ordinal);
+    readonly Dictionary<object, string[]> texts = new Dictionary<object, string[]>();
+    readonly Dictionary<object, string[]> tips = new Dictionary<object, string[]>();
+    readonly List<object[]> listBackup = new List<object[]>();
+    readonly HashSet<object> hooked = new HashSet<object>();
+    readonly HashSet<object> skipped = new HashSet<object>();
+    readonly Dictionary<Type, FieldInfo[]> fieldsOf = new Dictionary<Type, FieldInfo[]>();
+    readonly Dictionary<object, int[]> fights = new Dictionary<object, int[]>();
+    readonly HashSet<object> stubborn = new HashSet<object>();
+    readonly Dictionary<Type, FieldInfo[]> keysOf = new Dictionary<Type, FieldInfo[]>();
+    readonly HashSet<ToolTip> toolTips = new HashSet<ToolTip>();
+    readonly List<object[]> tipBackup = new List<object[]>();
+    readonly List<object[]> hintBackup = new List<object[]>();
+
+    public void Start(ICapriHost capri)
+    {
+        host = capri;
+        folder = capri.Folder;
+        try { Directory.CreateDirectory(folder); } catch { }
+        try { LoadWords(); } catch (Exception e) { Log("dictionary: " + e.Message); }
+        window = Get(capri, "capri") as Form;
+        MethodInvoker go = Begin;
+        if (window != null && window.IsHandleCreated) window.BeginInvoke(go); else go();
+    }
+
+    public bool Heard(string words)
+    {
+        return false;
+    }
+
+    public void Stop()
+    {
+        stopped = true;
+        MethodInvoker undo = Undo;
+        try
+        {
+            if (window != null && window.IsHandleCreated && window.InvokeRequired) window.Invoke(undo); else undo();
+        }
+        catch (Exception e) { Log("stop: " + e.Message); }
+    }
+
+    void Begin()
+    {
+        if (stopped) return;
+        try { Lists(); } catch (Exception e) { Log("lists: " + e.Message); }
+        timer = new System.Windows.Forms.Timer();
+        timer.Interval = 350;
+        timer.Tick += delegate { Tick(); };
+        timer.Start();
+        Tick();
+        Log("on, " + exact.Count + " phrases");
+    }
+
+    void Undo()
+    {
+        if (timer != null) { timer.Stop(); timer.Dispose(); timer = null; }
+        foreach (KeyValuePair<object, string[]> p in texts)
+        {
+            try { if (TextOf(p.Key) == p.Value[1]) SetText(p.Key, p.Value[0]); } catch { }
+        }
+        foreach (KeyValuePair<object, string[]> p in tips)
+        {
+            try
+            {
+                Control c = p.Key as Control;
+                ToolStripItem it = p.Key as ToolStripItem;
+                if (c != null && !c.IsDisposed && c.AccessibleDescription == p.Value[1]) c.AccessibleDescription = p.Value[0];
+                else if (it != null && !it.IsDisposed && it.ToolTipText == p.Value[1]) it.ToolTipText = p.Value[0];
+            }
+            catch { }
+        }
+        foreach (object[] b in tipBackup)
+        {
+            try { ToolTip tt = (ToolTip)b[0]; Control c = (Control)b[1]; if (!c.IsDisposed && tt.GetToolTip(c) == (string)b[3]) tt.SetToolTip(c, (string)b[2]); } catch { }
+        }
+        foreach (object[] b in hintBackup)
+        {
+            try { if (hintText != null && (string)hintText.GetValue(b[0]) == (string)b[2]) hintText.SetValue(b[0], b[1]); } catch { }
+        }
+        texts.Clear();
+        tips.Clear();
+        tipBackup.Clear();
+        hintBackup.Clear();
+        foreach (object[] b in listBackup) { try { ((string[])b[0])[(int)b[1]] = (string)b[2]; } catch { } }
+        listBackup.Clear();
+        SaveMissing();
+    }
+
+    // ---------- \u0441\u043b\u043e\u0432\u0430\u0440\u044c ----------
+
+    void LoadWords()
+    {
+        try { AddWords(Dict.Split('\n')); }
+        catch (Exception e) { Log("embedded dictionary: " + e.Message); }
+        string user = Path.Combine(folder, "ru-user.txt");
+        if (File.Exists(user)) AddWords(File.ReadAllLines(user, Encoding.UTF8));
+        Comparison<KeyValuePair<string, string>> longest = delegate(KeyValuePair<string, string> x, KeyValuePair<string, string> y) { return y.Key.Length.CompareTo(x.Key.Length); };
+        starts.Sort(longest);
+        ends.Sort(longest);
+        string old = Path.Combine(folder, "untranslated.txt");
+        if (File.Exists(old))
+        {
+            foreach (string l in File.ReadAllLines(old, Encoding.UTF8))
+                if (l.Length > 0 && l.IndexOf(Me, StringComparison.Ordinal) < 0 && Whole(l.Replace("\\n", "\n")) == null) missing.Add(l);
+            missingDirty = true;
+        }
+    }
+
+    void AddWords(string[] all)
+    {
+        foreach (string raw in all)
+        {
+            string line = raw.TrimEnd('\r').TrimStart('\uFEFF');
+            if (line.Length == 0 || line[0] == '#') continue;
+            int tab = line.IndexOf('\t');
+            if (tab <= 0) continue;
+            string en = line.Substring(0, tab);
+            string ru = line.Substring(tab + 1).Replace("\\n", "\n");
+            if (ru.Trim().Length == 0) continue;
+            char k = en[0];
+            if (k == '>' && en.Length > 1) starts.Add(new KeyValuePair<string, string>(en.Substring(1), ru));
+            else if (k == '<' && en.Length > 1) ends.Add(new KeyValuePair<string, string>(en.Substring(1), ru));
+            else if (k == '@' && en.Length > 1) lists[en.Substring(1)] = ru;
+            else
+            {
+                en = en.Trim();
+                exact[en] = ru;
+                string up = en.ToUpperInvariant();
+                if (!upper.ContainsKey(up)) upper[up] = ru;
+                ours.Add(ru);
+                ours.Add(ru.ToUpper(Ru));
+            }
+        }
+    }
+
+    string Translate(string s)
+    {
+        if (string.IsNullOrEmpty(s) || ours.Contains(s)) return null;
+        string r;
+        if (cache.TryGetValue(s, out r)) return r;
+        r = Whole(s);
+        if (cache.Count > 20000) cache.Clear();
+        cache[s] = r;
+        if (r == null) Note(s); else ours.Add(r);
+        return r;
+    }
+
+    string Whole(string s)
+    {
+        if (s.IndexOf(Me, StringComparison.Ordinal) >= 0) return null;
+        int a = 0, b = s.Length;
+        while (a < b && char.IsWhiteSpace(s[a])) a++;
+        while (b > a && char.IsWhiteSpace(s[b - 1])) b--;
+        if (a >= b || !Latin(s)) return null;
+        string core = s.Substring(a, b - a);
+        string t = null;
+        if (core.IndexOf('\n') >= 0)
+        {
+            string[] lines = core.Split('\n');
+            bool any = false;
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string x = lines[i].TrimEnd('\r').Trim();
+                if (x.Length == 0) continue;
+                string y = Part(x, 0);
+                if (y != null) { lines[i] = lines[i].Replace(x, y); any = true; }
+            }
+            if (any) t = string.Join("\n", lines);
+        }
+        else t = Part(core, 0);
+        if (t == null || t == core) return null;
+        return s.Substring(0, a) + t + s.Substring(b);
+    }
+
+    string Part(string core, int depth)
+    {
+        string v;
+        if (exact.TryGetValue(core, out v)) return v;
+        if (Latin(core) && !Lower(core) && upper.TryGetValue(core, out v)) return v.ToUpper(Ru);
+        if (depth > 3 || !Latin(core)) return null;
+        Match m = VerRx.Match(core);
+        if (m.Success)
+        {
+            string h = Part(m.Groups[1].Value, depth + 1);
+            return h == null ? null : h + " " + m.Groups[2].Value;
+        }
+        m = ByRx.Match(core);
+        if (m.Success)
+        {
+            string kind = m.Groups[1].Value, rest = m.Groups[3].Value;
+            string k2 = kind.Length > 0 ? (Part(kind, depth + 1) ?? kind) + ". " : "";
+            string r2 = Latin(rest) ? (Part(rest.Trim(), depth + 1) ?? rest) : rest;
+            return k2 + "\u043e\u0442 " + m.Groups[2].Value + ". " + r2;
+        }
+        if (core.IndexOf(" \u00b7 ", StringComparison.Ordinal) > 0)
+        {
+            string[] parts = core.Split(new string[] { " \u00b7 " }, StringSplitOptions.None);
+            bool any = false;
+            for (int i = 0; i < parts.Length; i++)
+            {
+                string y = Part(parts[i].Trim(), depth + 1);
+                if (y != null) { parts[i] = y; any = true; }
+            }
+            if (any) return string.Join(" \u00b7 ", parts);
+        }
+        for (int i = 0; i < starts.Count; i++)
+        {
+            string k = starts[i].Key;
+            if (core.Length <= k.Length || !core.StartsWith(k, StringComparison.Ordinal)) continue;
+            string tail = core.Substring(k.Length);
+            string y = Latin(tail) ? Part(tail.Trim(), depth + 1) : null;
+            if (y == null && Latin(tail) && !NameLike(tail)) continue;
+            return starts[i].Value + (y ?? tail);
+        }
+        for (int i = 0; i < ends.Count; i++)
+        {
+            string k = ends[i].Key;
+            if (core.Length <= k.Length || !core.EndsWith(k, StringComparison.Ordinal)) continue;
+            string head = core.Substring(0, core.Length - k.Length);
+            if (!Latin(head)) return head + ends[i].Value;
+            string y = Part(head.Trim(), depth + 1);
+            if (y != null) return y + ends[i].Value;
+        }
+        int c = core.IndexOf(": ", StringComparison.Ordinal);
+        if (c > 0)
+        {
+            string l = Part(core.Substring(0, c), depth + 1);
+            if (l != null)
+            {
+                string rest = core.Substring(c + 2);
+                string y = Latin(rest) ? Part(rest.Trim(), depth + 1) : null;
+                return l + ": " + (y ?? rest);
+            }
+        }
+        return null;
+    }
+
+    static bool Latin(string s)
+    {
+        foreach (char ch in s) if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z')) return true;
+        return false;
+    }
+
+    static bool Lower(string s)
+    {
+        foreach (char ch in s) if (char.IsLower(ch)) return true;
+        return false;
+    }
+
+    // \u0418\u043c\u0435\u043d\u0430, \u043a\u043b\u0430\u0432\u0438\u0448\u0438 \u0438 \u0447\u0438\u0441\u043b\u0430 \u043f\u043e\u0441\u043b\u0435 \u043f\u0435\u0440\u0435\u0432\u0435\u0434\u0451\u043d\u043d\u043e\u0433\u043e \u043d\u0430\u0447\u0430\u043b\u0430 \u0444\u0440\u0430\u0437\u044b \u043e\u0441\u0442\u0430\u0432\u043b\u044f\u0435\u043c \u043a\u0430\u043a \u0435\u0441\u0442\u044c.
+    static bool NameLike(string s)
+    {
+        if (s.Length > 60) return false;
+        foreach (string w in s.Split(' ')) if (w.Length > 0 && w[0] >= 'a' && w[0] <= 'z') return false;
+        return true;
+    }
+
+    void Note(string s)
+    {
+        if (missing.Count > 4000 || s.Length > 400 || !Latin(s) || s.IndexOf(Me, StringComparison.Ordinal) >= 0) return;
+        if (s.IndexOf('\\') >= 0 || s.IndexOf("://", StringComparison.Ordinal) >= 0) return;
+        string line = s.Replace("\r", "").Replace("\n", "\\n").Replace("\t", " ").Trim();
+        if (line.Length > 1 && missing.Add(line)) missingDirty = true;
+    }
+
+    void SaveMissing()
+    {
+        if (!missingDirty || folder == null) return;
+        missingDirty = false;
+        try
+        {
+            List<string> l = new List<string>(missing);
+            l.Sort(StringComparer.Ordinal);
+            File.WriteAllLines(Path.Combine(folder, "untranslated.txt"), l.ToArray(), new UTF8Encoding(false));
+        }
+        catch { }
+    }
+
+    // ---------- \u0438\u043d\u0442\u0435\u0440\u0444\u0435\u0439\u0441 ----------
+
+    void Lists()
+    {
+        Type t = typeof(ICapriMod).Assembly.GetType("CapriDesktop.Mainframe");
+        if (t == null) return;
+        foreach (FieldInfo f in t.GetFields(Statics))
+        {
+            if (f.FieldType != typeof(string[]) || f.Name == "Clouds") continue;
+            string[] arr = f.GetValue(null) as string[];
+            if (arr == null) continue;
+            for (int i = 0; i < arr.Length; i++)
+            {
+                string en = arr[i];
+                if (string.IsNullOrEmpty(en)) continue;
+                string ru;
+                if (!lists.TryGetValue(f.Name + "|" + en, out ru)) ru = Whole(en);
+                if (ru == null || ru == en) continue;
+                listBackup.Add(new object[] { arr, i, en });
+                arr[i] = ru;
+                ours.Add(ru);
+            }
+        }
+    }
+
+    void Tick()
+    {
+        if (busy || stopped) return;
+        busy = true;
+        try
+        {
+            ticks++;
+            List<Form> forms = new List<Form>();
+            foreach (Form f in Application.OpenForms) forms.Add(f);
+            if (window != null && !forms.Contains(window)) forms.Add(window);
+            Form main = Get(window, "mainframe") as Form;
+            if (main != null && !forms.Contains(main)) forms.Add(main);
+            if (main != null && !main.IsDisposed && (ticks < 3 || ticks % 2 == 0)) Hints(main);
+            foreach (Form f in forms)
+            {
+                if (f == null || f.IsDisposed) continue;
+                string fn = f.GetType().Name;
+                if (fn == "FileEditor") continue;
+                if (fn == "HintCard") { if (f.Visible) Card(f); continue; }
+                if (!f.Visible && ticks % 4 != 0) continue;
+                Keys(f);
+                Fields(f, false);
+                Walk(f.Controls);
+            }
+            if (ticks % 40 == 0) { Prune(); SaveMissing(); }
+        }
+        catch (Exception e) { if (ticks < 3 || ticks % 300 == 0) Log(e.Message); }
+        finally { busy = false; }
+    }
+
+    // \u041f\u043e\u0434\u0441\u043a\u0430\u0437\u043a\u0438 \u043f\u0440\u0438 \u043d\u0430\u0432\u0435\u0434\u0435\u043d\u0438\u0438: \u043c\u0435\u0439\u043d\u0444\u0440\u0435\u0439\u043c \u0445\u0440\u0430\u043d\u0438\u0442 \u0438\u0445 \u0442\u0435\u043a\u0441\u0442 \u0432 hints (Control -> SettingHint.Text).
+    void Hints(Form main)
+    {
+        if (!hintsLooked) { hintsLooked = true; hintsField = Find(main.GetType(), "hints"); }
+        if (hintsField == null) return;
+        System.Collections.IDictionary d = hintsField.GetValue(main) as System.Collections.IDictionary;
+        if (d == null || d.Count == 0) return;
+        List<object> hs = new List<object>();
+        foreach (object h in d.Values) if (h != null) hs.Add(h);
+        foreach (object h in hs)
+        {
+            if (hintText == null)
+            {
+                hintText = Find(h.GetType(), "Text");
+                if (hintText == null || hintText.FieldType != typeof(string)) { hintsField = null; hintText = null; Log("hints: no Text field"); return; }
+            }
+            string t = hintText.GetValue(h) as string;
+            if (string.IsNullOrEmpty(t) || ours.Contains(t)) continue;
+            string tr = Translate(t);
+            if (tr == null) continue;
+            hintText.SetValue(h, tr);
+            ours.Add(tr);
+            if (hintBackup.Count < 3000) hintBackup.Add(new object[] { h, t, tr });
+        }
+    }
+
+    // \u041a\u0430\u0440\u0442\u043e\u0447\u043a\u0430 \u043f\u043e\u0434\u0441\u043a\u0430\u0437\u043a\u0438, \u0435\u0441\u043b\u0438 \u0432 \u043d\u0435\u0439 \u043e\u0441\u0442\u0430\u043b\u0441\u044f \u0430\u043d\u0433\u043b\u0438\u0439\u0441\u043a\u0438\u0439 \u0442\u0435\u043a\u0441\u0442.
+    void Card(Form f)
+    {
+        bool changed = false;
+        foreach (string n in new string[] { "title", "Body" })
+        {
+            FieldInfo fi = Find(f.GetType(), n);
+            if (fi == null || fi.FieldType != typeof(string)) continue;
+            string t = fi.GetValue(f) as string;
+            if (string.IsNullOrEmpty(t) || ours.Contains(t)) continue;
+            string tr = Translate(t);
+            if (tr == null) continue;
+            fi.SetValue(f, tr);
+            ours.Add(tr);
+            changed = true;
+        }
+        if (changed) f.Invalidate();
+    }
+
+    void Keys(object owner)
+    {
+        Type t = owner.GetType();
+        FieldInfo[] fs;
+        if (!keysOf.TryGetValue(t, out fs))
+        {
+            List<FieldInfo> l = new List<FieldInfo>();
+            foreach (string n in KeyNames) { FieldInfo f = Find(t, n); if (f != null) l.Add(f); }
+            fs = l.ToArray();
+            keysOf[t] = fs;
+        }
+        foreach (FieldInfo f in fs)
+        {
+            object v;
+            try { v = f.GetValue(owner); } catch { continue; }
+            if (v == null || !(v is Control || v is ToolStripItem) || !skipped.Add(v)) continue;
+            string[] rec;
+            if (texts.TryGetValue(v, out rec))
+            {
+                try { if (TextOf(v) == rec[1]) SetText(v, rec[0]); } catch { }
+                texts.Remove(v);
+            }
+        }
+    }
+
+    void Walk(Control.ControlCollection list)
+    {
+        for (int i = 0; i < list.Count; i++)
+        {
+            Control c = list[i];
+            if (c == null || c.IsDisposed || skipped.Contains(c)) continue;
+            if (c is TextBoxBase || c is ComboBox || c is NumericUpDown || c is ListBox || c is WebBrowser) continue;
+            string tn = c.GetType().Name;
+            bool input = tn.IndexOf("Edit", StringComparison.Ordinal) >= 0 || tn.IndexOf("Entry", StringComparison.Ordinal) >= 0
+                || tn.IndexOf("Input", StringComparison.Ordinal) >= 0 || tn.IndexOf("TextBox", StringComparison.Ordinal) >= 0;
+            if (c is UserControl) Fields(c, true);
+            if (!input) { Apply(c); ApplyTip(c); if (toolTips.Count > 0) TipBoxes(c); }
+            ToolStrip ts = c as ToolStrip;
+            if (ts != null) Strip(ts);
+            if (c.ContextMenuStrip != null) Strip(c.ContextMenuStrip);
+            if (c.HasChildren) Walk(c.Controls);
+        }
+    }
+
+    void TipBoxes(Control c)
+    {
+        foreach (ToolTip tt in toolTips)
+        {
+            string t;
+            try { t = tt.GetToolTip(c); } catch { continue; }
+            if (string.IsNullOrEmpty(t) || ours.Contains(t)) continue;
+            string tr = Translate(t);
+            if (tr == null) continue;
+            tt.SetToolTip(c, tr);
+            ours.Add(tr);
+            if (tipBackup.Count < 3000) tipBackup.Add(new object[] { tt, c, t, tr });
+        }
+    }
+
+    void Fields(object owner, bool tipsOnly)
+    {
+        FieldInfo[] fs = FieldsOf(owner.GetType());
+        if (fs.Length == 0) return;
+        List<object> todo = new List<object>();
+        foreach (FieldInfo fi in fs)
+        {
+            object v;
+            try { v = fi.GetValue(owner); } catch { continue; }
+            if (v == null) continue;
+            if (Array.IndexOf(SkipMenus, fi.Name) >= 0) skipped.Add(v); else todo.Add(v);
+        }
+        foreach (object v in todo)
+        {
+            ToolTip tt = v as ToolTip;
+            if (tt != null) { toolTips.Add(tt); continue; }
+            IContainer ic = v as IContainer;
+            if (ic != null)
+            {
+                try { foreach (IComponent x in ic.Components) { ToolTip t2 = x as ToolTip; if (t2 != null) toolTips.Add(t2); } } catch { }
+                continue;
+            }
+            if (tipsOnly) continue;
+            ToolStrip ts = v as ToolStrip;
+            if (ts != null) { if (ts.Parent == null) Strip(ts); continue; }
+            NotifyIcon ni = v as NotifyIcon;
+            if (ni != null) { if (ni.ContextMenuStrip != null) Strip(ni.ContextMenuStrip); continue; }
+            ToolStripItem it = v as ToolStripItem;
+            if (it != null && it.Owner == null && !it.IsDisposed) Apply(it);
+        }
+    }
+
+    FieldInfo[] FieldsOf(Type t)
+    {
+        FieldInfo[] r;
+        if (fieldsOf.TryGetValue(t, out r)) return r;
+        List<FieldInfo> l = new List<FieldInfo>();
+        for (Type x = t; x != null && x.Namespace != null && !x.Namespace.StartsWith("System", StringComparison.Ordinal); x = x.BaseType)
+            foreach (FieldInfo fi in x.GetFields(Any))
+            {
+                Type ft = fi.FieldType;
+                if (typeof(ToolStrip).IsAssignableFrom(ft) || typeof(NotifyIcon).IsAssignableFrom(ft) || typeof(ToolStripItem).IsAssignableFrom(ft)
+                    || typeof(ToolTip).IsAssignableFrom(ft) || typeof(IContainer).IsAssignableFrom(ft)) l.Add(fi);
+            }
+        r = l.ToArray();
+        fieldsOf[t] = r;
+        return r;
+    }
+
+    void Strip(ToolStrip ts)
+    {
+        if (ts == null || ts.IsDisposed || skipped.Contains(ts)) return;
+        ToolStripDropDown dd = ts as ToolStripDropDown;
+        if (dd != null && hooked.Add(dd)) dd.Opened += delegate { if (!stopped) Safe(dd.Items); };
+        Items(ts.Items);
+    }
+
+    void Safe(ToolStripItemCollection items)
+    {
+        try { Items(items); } catch (Exception e) { Log(e.Message); }
+    }
+
+    void Items(ToolStripItemCollection items)
+    {
+        for (int i = 0; i < items.Count; i++)
+        {
+            ToolStripItem it = items[i];
+            if (it == null || it.IsDisposed || it is ToolStripControlHost || skipped.Contains(it)) continue;
+            Apply(it);
+            ApplyTip(it);
+            ToolStripDropDownItem sub = it as ToolStripDropDownItem;
+            if (sub != null && sub.HasDropDownItems && !skipped.Contains(sub.DropDown)) Strip(sub.DropDown);
+        }
+    }
+
+    void Apply(object o)
+    {
+        if (stubborn.Contains(o)) return;
+        string t = TextOf(o);
+        if (string.IsNullOrEmpty(t)) return;
+        string[] rec;
+        if (texts.TryGetValue(o, out rec))
+        {
+            if (rec[1] == t) return;
+            if (rec[0] == t && Fight(o, t)) return;
+        }
+        string tr = Translate(t);
+        if (tr == null) { if (rec != null) texts.Remove(o); return; }
+        SetText(o, tr);
+        string now = TextOf(o) ?? tr;
+        ours.Add(now);
+        texts[o] = new string[] { t, now };
+    }
+
+    // \u0415\u0441\u043b\u0438 \u043f\u0440\u043e\u0433\u0440\u0430\u043c\u043c\u0430 4 \u0440\u0430\u0437\u0430 \u0437\u0430 10 \u0441\u0435\u043a\u0443\u043d\u0434 \u0432\u043e\u0437\u0432\u0440\u0430\u0449\u0430\u0435\u0442 \u0441\u0432\u043e\u0439 \u0442\u0435\u043a\u0441\u0442, \u043f\u0435\u0440\u0435\u0441\u0442\u0430\u0451\u043c \u0435\u0433\u043e \u0442\u0440\u043e\u0433\u0430\u0442\u044c (\u0431\u0435\u0437 \u043c\u0438\u0433\u0430\u043d\u0438\u044f).
+    bool Fight(object o, string t)
+    {
+        int[] f;
+        if (!fights.TryGetValue(o, out f) || ticks - f[1] > 29) { f = new int[] { 0, ticks }; fights[o] = f; }
+        if (++f[0] < 4) return false;
+        stubborn.Add(o);
+        texts.Remove(o);
+        fights.Remove(o);
+        try { File.AppendAllText(Path.Combine(folder, "fights.txt"), t.Replace("\r", "").Replace("\n", "\\n") + "\r\n", new UTF8Encoding(false)); } catch { }
+        return true;
+    }
+
+    void ApplyTip(object o)
+    {
+        Control c = o as Control;
+        ToolStripItem it = o as ToolStripItem;
+        string t = c != null ? c.AccessibleDescription : (it != null ? it.ToolTipText : null);
+        if (string.IsNullOrEmpty(t)) return;
+        string[] rec;
+        if (tips.TryGetValue(o, out rec) && rec[1] == t) return;
+        string tr = Translate(t);
+        if (tr == null) { if (rec != null) tips.Remove(o); return; }
+        if (c != null) c.AccessibleDescription = tr; else it.ToolTipText = tr;
+        ours.Add(tr);
+        tips[o] = new string[] { t, tr };
+    }
+
+    static string TextOf(object o)
+    {
+        Control c = o as Control;
+        if (c != null) return c.IsDisposed ? null : c.Text;
+        ToolStripItem it = o as ToolStripItem;
+        if (it != null) return it.IsDisposed ? null : it.Text;
+        return null;
+    }
+
+    static void SetText(object o, string s)
+    {
+        Control c = o as Control;
+        if (c != null) { if (!c.IsDisposed) c.Text = s; return; }
+        ToolStripItem it = o as ToolStripItem;
+        if (it != null && !it.IsDisposed) it.Text = s;
+    }
+
+    static bool Dead(object o)
+    {
+        Control c = o as Control;
+        ToolStripItem it = o as ToolStripItem;
+        return (c != null && c.IsDisposed) || (it != null && it.IsDisposed);
+    }
+
+    void Prune()
+    {
+        Prune(texts);
+        Prune(tips);
+        hooked.RemoveWhere(Dead);
+        skipped.RemoveWhere(Dead);
+        stubborn.RemoveWhere(Dead);
+        List<object> dead = new List<object>();
+        foreach (object o in fights.Keys) if (Dead(o)) dead.Add(o);
+        foreach (object o in dead) fights.Remove(o);
+        tipBackup.RemoveAll(delegate(object[] b) { return Dead(b[1]); });
+    }
+
+    static void Prune(Dictionary<object, string[]> d)
+    {
+        List<object> dead = new List<object>();
+        foreach (object o in d.Keys) if (Dead(o)) dead.Add(o);
+        foreach (object o in dead) d.Remove(o);
+    }
+
+    // ---------- \u043c\u0435\u043b\u043e\u0447\u0438 ----------
+
+    static FieldInfo Find(Type t, string name)
+    {
+        for (Type x = t; x != null; x = x.BaseType)
+        {
+            FieldInfo f = x.GetField(name, Any);
+            if (f != null) return f;
+        }
+        return null;
+    }
+
+    static object Get(object o, string name)
+    {
+        if (o == null) return null;
+        FieldInfo f = Find(o.GetType(), name);
+        return f == null ? null : f.GetValue(o);
+    }
+
+    void Log(string s)
+    {
+        try { host.Log("russian-ui: " + s); } catch { }
+    }
+
+    // \u0421\u043b\u043e\u0432\u0430\u0440\u044c (ru.txt \u0432 base64), \u0447\u0442\u043e\u0431\u044b \u043c\u043e\u0434 \u0431\u044b\u043b \u043e\u0434\u043d\u0438\u043c \u0444\u0430\u0439\u043b\u043e\u043c.
+    const string Dict = @"Capri	Капри
+CAPRI	КАПРИ
+Capri Mainframe	Мейнфрейм Капри
+MAINFRAME	МЕЙНФРЕЙМ
+Brain	Мозг
+Voice	Голос
+Watch	Экран
+Settings	Настройки
+Advanced Settings	Расширенные настройки
+Advanced Settings: show every setting	Расширенные: показать все настройки
+Simple Settings	Простые настройки
+Simple Settings: show only the main settings	Простые: только основные настройки
+Simple / Advanced Settings	Простые / расширенные настройки
+Settings / Back	Настройки / Назад
+MAX INTELLIGENCE	МАКС. ИНТЕЛЛЕКТ
+MEDIUM INTELLIGENCE	СРЕДНИЙ ИНТЕЛЛЕКТ
+BETA	БЕТА
+YOU	ВЫ
+TALK	ГОВОРИТЬ
+TYPE	ПИСАТЬ
+Back	Назад
+Next	Далее
+Close	Закрыть
+Cancel	Отмена
+OK	ОК
+Done	Готово
+Save	Сохранить
+Saved.	Сохранено.
+Reload	Перезагрузить
+Reloaded.	Перезагружено.
+Discard	Отменить правки
+Discard + reload	Отменить и перезагрузить
+Save + close	Сохранить и закрыть
+Unsaved changes.	Есть несохранённые изменения.
+Save your changes, or press Discard.	Сохраните изменения или нажмите «Отменить правки».
+Save your changes, or press Discard + reload.	Сохраните изменения или нажмите «Отменить и перезагрузить».
+Edit	Изменить
+Clear	Очистить
+Cleared.	Очищено.
+Refresh	Обновить
+Connect	Подключить
+CONNECTED	ПОДКЛЮЧЕНО
+connecting	подключение
+online	в сети
+Forget	Забыть
+Key forgotten.	Ключ забыт.
+Provider forgotten.	Провайдер забыт.
+Test	Проверить
+Stop	Стоп
+Start listening	Начать слушать
+Try again	Повторить
+Use	Использовать
+Use saved	Взять сохранённое
+Use preset	Применить пресет
+Preset	Пресет
+Default	По умолчанию
+Defaults	По умолчанию
+Windows default	Как в Windows
+Default (follows Windows)	По умолчанию (как в Windows)
+Reset to her default	Сбросить к стандарту
+Minimize	Свернуть
+Zoom	Масштаб
+Search	Поиск
+Options	Параметры
+Optional	Необязательно
+Optional. Blank means no key.	Необязательно. Пусто — без ключа.
+Allow	Разрешить
+Deny	Запретить
+Sure?	Точно?
+How to	Как настроить
+Set up	Настроить
+Setup guide	Руководство
+Setup stopped	Настройка остановлена
+Starting...	Запуск...
+Looking...	Ищу...
+Updating...	Обновляю...
+Help: ask Capri on the website	Помощь: спросить Капри на сайте
+Support	Поддержать
+On / Off	Вкл / Выкл
+ON	ВКЛ
+Off	Выкл
+off	выкл
+Auto	Авто
+Never	Никогда
+Always	Всегда
+Every	Каждые
+Rarely	Редко
+Sometimes	Иногда
+Often	Часто
+Restless	Непоседа
+Quick	Быстро
+Normal	Обычно
+NORMAL	ОБЫЧНО
+Short	Короткий
+Medium	Средний
+Long	Длинный
+Tiny	Крошечный
+Small	Маленький
+Small+	Маленький+
+Medium+	Средний+
+Large	Большой
+Large+	Большой+
+Huge	Огромный
+Huge+	Огромный+
+Giant	Гигант
+Mute	Выкл. звук
+Unmute	Вкл. звук
+muted	без звука
+In games	В играх
+not set	не задано
+none yet	пока нет
+no key	нет ключа
+nothing on yet	пока ничего не включено
+not open	не открыто
+picked	выбрано
+not picked	не выбрано
+taken	занято
+failed	ошибка
+locked	заблокировано
+open	открыто
+retrying	повтор
+listening	слушает
+not listening	не слушает
+speaking	говорит
+thinking	думает
+sleep	спит
+free	бесплатно
+Free	Бесплатно
+local	локально
+Set up her brain	Настроить её мозг
+Setting up her brain	Настраиваю её мозг
+Looking for a brain...	Ищу мозг...
+No brain yet	Мозга пока нет
+Pick one. Only one brain runs at a time.	Выберите один. Работает только один мозг.
+Brain model	Модель мозга
+Brain provider	Провайдер мозга
+Brain API key	API-ключ мозга
+Paste a brain API key	Вставьте API-ключ мозга
+Paste API key	Вставьте API-ключ
+Connect / Forget brain key	Подключить / забыть ключ мозга
+Connect / Forget voice key	Подключить / забыть ключ голоса
+Free key	Бесплатный ключ
+Free key providers	Провайдеры бесплатных ключей
+My plan	Моя подписка
+Your plan	Ваша подписка
+Claude plan	Подписка Claude
+ChatGPT plan	Подписка ChatGPT
+runs Claude Code on this PC	запускает Claude Code на этом ПК
+runs Codex on this PC	запускает Codex на этом ПК
+often slow at busy times	часто тормозит в часы пик
+free tier	бесплатный тариф
+rate limited	с лимитами
+free models only	только бесплатные модели
+local model	локальная модель
+Start with this!	Начните с этого!
+Have Ollama? Open it, then press Refresh.	Есть Ollama? Откройте её и нажмите «Обновить».
+Running on this PC	Работает на этом ПК
+Your own model	Своя модель
+My provider	Мой провайдер
+Provider	Провайдер
+Provider base URL	Базовый URL провайдера
+Provider API key, optional	API-ключ провайдера, необязательно
+Model	Модель
+Model name, optional	Название модели, необязательно
+Custom model name	Своё название модели
+Default model	Модель по умолчанию
+Stay on my model	Оставить мою модель
+Key or plan	Ключ или подписка
+Needs a key	Нужен ключ
+Blank key means no key.	Пустое поле — без ключа.
+Move key to MAX INTELLIGENCE	Перенести ключ в МАКС. ИНТЕЛЛЕКТ
+Move to MAX	Перенести в МАКС
+Most NVIDIA models can't see your screen.	Большинство моделей NVIDIA не видят экран.
+Using your provider with a key	Ваш провайдер с ключом
+Using your server with no key	Ваш сервер без ключа
+OpenAI-compatible server or provider.	OpenAI-совместимый сервер или провайдер.
+OpenAI-compatible provider address and key	Адрес и ключ OpenAI-совместимого провайдера
+Local server address	Адрес локального сервера
+Address	Адрес
+no address	нет адреса
+Extra request JSON	Доп. JSON запроса
+Thinking choices	Режимы размышления
+Works best on MAX INTELLIGENCE.	Лучше всего на МАКС. ИНТЕЛЛЕКТЕ.
+Built-in	Встроенный
+VOICE ON	ГОЛОС ВКЛ
+VOICE OFF	ГОЛОС ВЫКЛ
+Voice status	Статус голоса
+Her voices	Её голоса
+Silent	Без звука
+text only	только текст
+Hear her	Слушать её
+Her voice volume	Громкость её голоса
+Her voice's pitch	Высота её голоса
+Her voice's speed	Скорость её голоса
+Pitch	Высота
+Speed	Скорость
+Delay	Задержка
+Volume	Громкость
+Voice layers	Слои голоса
+Layers	Слои
+Applies to every voice	Для всех голосов
+Free voice in games	Бесплатный голос в играх
+Free voice style	Стиль бесплатного голоса
+Get free voice	Получить бесплатный голос
+free voice	бесплатный голос
+Her own	её собственный
+Your voice	Ваш голос
+Your voice (HD)	Ваш голос (HD)
+pick a clip of you...	выберите запись своего голоса...
+Your voice model	Ваша голосовая модель
+voice model	голосовая модель
+Use CPU for HD (slower)	CPU для HD (медленнее)
+New voice from a clip...	Новый голос из записи...
+Pick a new clip of you...	Выбрать новую запись голоса...
+Pick a voice model...	Выбрать голосовую модель...
+Browse to a voice model	Указать голосовую модель
+Set up your own voice model	Настроить свою голосовую модель
+Set up your voice model	Настроить голосовую модель
+Voice, key and model...	Голос, ключ и модель...
+Any voice model	Любая голосовая модель
+Model folder	Папка модели
+Voice from	Голос из
+Voice ID	ID голоса
+Voice name or ID, optional	Имя или ID голоса, необязательно
+ElevenLabs API key	API-ключ ElevenLabs
+ElevenLabs voice ID	ID голоса ElevenLabs
+CLOUD VOICE	ОБЛАЧНЫЙ ГОЛОС
+Cloud voice service	Облачный голосовой сервис
+Cloud voice setup	Настройка облачного голоса
+Custom local voice	Свой локальный голос
+CUSTOM LOCAL	СВОЙ ЛОКАЛЬНЫЙ
+PREBUILT LOCAL	ГОТОВЫЙ ЛОКАЛЬНЫЙ
+Use this server	Использовать этот сервер
+Asking your server...	Опрашиваю сервер...
+Unpacked. Press Test to hear it.	Распаковано. Нажмите «Проверить», чтобы послушать.
+Getting your Fish Audio voices...	Получаю голоса Fish Audio...
+Making your Fish Audio voice...	Создаю голос Fish Audio...
+Robot	Робот
+Glitch	Глитч
+How much her voice glitches	Насколько глючит голос
+How robotic her voice sounds	Насколько роботизирован голос
+Speaker or clip	Динамик или запись
+Her speaker	Её динамик
+Speech model	Модель речи
+Hearing	Слух
+Hearing engine	Движок распознавания
+Hearing engine choices	Варианты распознавания
+Hearing fix	Исправление слуха
+Hearing help	Помощь со слухом
+Hearing status	Статус слуха
+Online speech recognition	Онлайн-распознавание речи
+Listen for Capri	Слушать «Капри»
+Say her name anywhere to chat	Скажите её имя, чтобы поговорить
+Microphone	Микрофон
+Mic muted	Микрофон выключен
+mic on	микрофон вкл
+Muted: she hears no one.	Без звука: она никого не слышит.
+Mute her	Заглушить её
+Test microphone input	Проверить микрофон
+Your mic is muted. Unmute it to test.	Микрофон выключен. Включите его для проверки.
+no mic found	микрофон не найден
+default	по умолчанию
+none	нет
+Input	Вход
+Output	Выход
+Input: the mic that goes in with her voice	Вход: микрофон, который идёт вместе с её голосом
+Her voice in your mic	Её голос в вашем микрофоне
+Her voice in your mic: loudness	Её голос в микрофоне: громкость
+Her voice joins your mic only in call mode.	Её голос идёт в микрофон только в режиме звонка.
+IN YOUR MIC	В МИКРОФОНЕ
+NOT IN YOUR MIC	НЕ В МИКРОФОНЕ
+On: your mic and her voice are going in.	Вкл: идут ваш микрофон и её голос.
+Off. Turn on Her voice in your mic above.	Выкл. Включите выше «Её голос в вашем микрофоне».
+Get VB-CABLE	Скачать VB-CABLE
+Get VB-CABLE (free)...	Скачать VB-CABLE (бесплатно)...
+Needs VB-CABLE (free).	Нужен VB-CABLE (бесплатно).
+Automatic: VB-CABLE, else Steam's	Авто: VB-CABLE, иначе Steam
+VB-CABLE usually sounds better than Steam's.	VB-CABLE обычно звучит лучше, чем Steam.
+VB-CABLE is donationware from vb-cable.com.	VB-CABLE — бесплатная программа (donationware) с vb-cable.com.
+None yet: pick to get VB-CABLE (free)	Пока нет: выберите, чтобы скачать VB-CABLE (бесплатно)
+No mic found, so only her voice goes in.	Микрофон не найден, идёт только её голос.
+The virtual mic won't open. Trying again.	Виртуальный микрофон не открывается. Пробую снова.
+Windows wouldn't list your sound devices.	Windows не выдала список звуковых устройств.
+Still checking your mics...	Всё ещё проверяю микрофоны...
+Still checking your speakers...	Всё ещё проверяю динамики...
+Still checking your virtual mics...	Всё ещё проверяю виртуальные микрофоны...
+Discord, OBS and Roblox hear it now.	Discord, OBS и Roblox теперь это слышат.
+Keys	Клавиши
+Talk key	Клавиша разговора
+Mute mic key	Клавиша выкл. микрофона
+Type key	Клавиша ввода
+Hide / Show key	Клавиша скрыть/показать
+Quiet key	Клавиша тишины
+Push to talk key	Клавиша «нажми и говори»
+Gaming Mode key	Клавиша игрового режима
+Push to talk is off.	«Нажми и говори» выключено.
+Ctrl + Alt + V to talk	Ctrl + Alt + V — говорить
+Ctrl + Alt + N mutes mic	Ctrl + Alt + N — выкл. микрофон
+Press new keys, then Confirm	Нажмите новые клавиши, затем «Подтвердить»
+Confirm	Подтвердить
+Confirm keys	Подтвердить клавиши
+Confirm her new keys	Подтвердить новые клавиши
+Cancel keys	Отменить клавиши
+Cancel and keep her old keys	Отменить и оставить старые клавиши
+Turn her push-to-talk key off	Выключить клавишу «нажми и говори»
+Turn push to talk off	Выключить «нажми и говори»
+Her size	Её размер
+Size	Размер
+Her language	Её язык
+Language	Язык
+Her personality	Её характер
+Your personality	Ваш характер
+Her memories	Её воспоминания
+Open her memories	Открыть её воспоминания
+Her notes	Её заметки
+Her notes about you	Её заметки о вас
+Open her notes	Открыть её заметки
+Her own notes (no vault)	Её заметки (без хранилища)
+Obsidian vault	Хранилище Obsidian
+Obsidian memory vault	Хранилище памяти Obsidian
+Which Obsidian vault her memories go in	В какое хранилище Obsidian писать воспоминания
+Pick the note her memories go in	Выберите заметку для воспоминаний
+Note file	Файл заметки
+Memory	Память
+Memory size	Объём памяти
+How much of the chat she keeps	Сколько чата она помнит
+Remember our chats	Помнить наши чаты
+Remember what she sees	Помнить, что она видит
+Watch-along memory	Память совместного просмотра
+Get to know me	Познакомиться со мной
+What should she call you?	Как ей вас называть?
+Your name or a nickname	Ваше имя или прозвище
+They can also call you	Вас также могут звать
+Her colors	Её цвета
+Reset colors	Сбросить цвета
+Her own colors are back.	Её родные цвета вернулись.
+Always on top	Поверх всех окон
+Start with Windows	Запускать с Windows
+Check for updates	Проверять обновления
+Glitch in at startup	Глитч-появление при запуске
+Hologram	Голограмма
+Mainframe colours	Цвета мейнфрейма
+Mainframe size	Размер мейнфрейма
+Mainframe frames	Кадры мейнфрейма
+Legacy stand	Старая стойка
+Ride cursor	Ездить на курсоре
+Ride cursor / Hop off	Ездить на курсоре / спрыгнуть
+Hop off	Спрыгнуть
+Use her cursor	Её курсор
+Bring here	Позвать сюда
+Hide Capri	Скрыть Капри
+Show Capri	Показать Капри
+Hide / Show Capri	Скрыть / показать Капри
+Quit Capri	Выйти из Капри
+Talk to Capri	Поговорить с Капри
+Say something to Capri	Скажите что-нибудь Капри
+Wake her up	Разбудить её
+Waking her up	Бужу её
+Play a mini-game with Capri	Сыграть с Капри в мини-игру
+Mini-games	Мини-игры
+Play...	Играть...
+Rock, paper, scissors	Камень, ножницы, бумага
+Tic-tac-toe	Крестики-нолики
+Connect four	Четыре в ряд
+Dance to music	Танцевать под музыку
+Head pats	Поглаживания
+Chaos when upset	Хаос, когда расстроена
+Follow-up messages	Повторные сообщения
+Check in on me	Проверять, как я
+Edit check-in lines	Изменить фразы проверок
+Live reactions	Живые реакции
+Comment on my games	Комментировать мои игры
+Comments	Комментарии
+Watch my screen	Смотреть мой экран
+Screens to watch	Какие экраны смотреть
+Screens	Экраны
+All screens	Все экраны
+Time between glances	Время между взглядами
+Wander	Гулять по экрану
+How much she wanders	Как часто она гуляет
+Pop-ins	Появления
+Pop-in times	Время появлений
+How often she pops in to say hi	Как часто она заглядывает поздороваться
+Shortest wait (minutes)	Мин. ожидание (минуты)
+Longest wait (minutes)	Макс. ожидание (минуты)
+Shortest pop-in wait in minutes	Мин. ожидание появления, минуты
+Longest pop-in wait in minutes	Макс. ожидание появления, минуты
+How long until she falls asleep	Через сколько она засыпает
+How long her replies stay up	Сколько висят её ответы
+Bubble	Облачко
+Replies	Ответы
+Reply length	Длина ответов
+Max reply	Макс. ответ
+Long, so small brains reply slower	Длинно: маленькие модели отвечают медленнее
+Sounds	Звуки
+Sound effects volume	Громкость эффектов
+Typing sound	Звук печати
+When she types	Когда она печатает
+Perch	Насест
+Her perch frames per second	Кадров в секунду на насесте
+Perch over 30 fps uses more CPU	Насест выше 30 fps сильнее грузит CPU
+Power saver	Энергосбережение
+Keep PC awake for jobs	Не давать ПК уснуть во время задач
+Hide in full screen	Прятаться в полноэкранном режиме
+Mini player	Мини-плеер
+Mini player over full screen	Мини-плеер поверх полного экрана
+Explore while I'm away	Исследовать, пока меня нет
+Explore after	Исследовать через
+GAMING MODE	ИГРОВОЙ РЕЖИМ
+She reacts to your game until you close it.	Она реагирует на игру, пока вы её не закроете.
+Fast hands in games	Быстрые руки в играх
+Game controls	Управление в игре
+Game name	Название игры
+Game name for controls	Название игры для управления
+Edit controls	Изменить управление
+Controls	Управление
+Enter the game's name first.	Сначала введите название игры.
+QUIET	ТИХО
+Clip my games	Записывать клипы игр
+Clips	Клипы
+Save big moments	Сохранять яркие моменты
+Default length	Длина по умолчанию
+Frame rate	Частота кадров
+Resolution	Разрешение
+Video bitrate	Битрейт видео
+Save folder	Папка сохранения
+Choose folder...	Выбрать папку...
+Choose the folder for future clips	Выберите папку для будущих клипов
+Choose where future Capri clips are saved	Выберите, куда сохранять клипы Капри
+Open clips folder	Открыть папку клипов
+Open your selected clips folder	Открыть выбранную папку клипов
+Security	Безопасность
+Security preset: Lockdown, Guarded, Trusted or Blackwall	Пресет безопасности: Lockdown, Guarded, Trusted или Blackwall
+These start off. Turn on what you want. They're all in Settings too.	По умолчанию всё выключено. Включите нужное — всё это есть и в настройках.
+Verbosity	Подробность
+Code/Husk Mode	Режим кода / Husk
+Code/Husk Mode choices	Варианты режима кода / Husk
+Remote	Remote (телефон)
+Capri Remote: chat with her from your phone	Capri Remote: общайтесь с ней с телефона
+Chat with Capri from your phone	Общайтесь с Капри с телефона
+Remote off	Remote выкл
+Remote on	Remote вкл
+Pair a phone	Привязать телефон
+No phones yet	Телефонов пока нет
+NO PHONES CONNECTED	ТЕЛЕФОНЫ НЕ ПОДКЛЮЧЕНЫ
+Remove all phones	Удалить все телефоны
+Remove all phones and pair again	Удалить все телефоны и привязать заново
+Revoke	Отозвать
+Show QR	Показать QR
+Pairing QR code	QR-код привязки
+QR hidden while streaming	QR скрыт во время стрима
+ALLOW THIS PHONE?	РАЗРЕШИТЬ ЭТОТ ТЕЛЕФОН?
+Same code on the phone?	На телефоне тот же код?
+Turn Remote on first	Сначала включите Remote
+Waiting for the relay	Жду ретранслятор
+Relay host	Хост ретранслятора
+Save relay host	Сохранить хост
+Not a relay host	Это не хост ретранслятора
+BAD RELAY HOST	НЕВЕРНЫЙ ХОСТ
+CAN'T REACH THE RELAY	НЕТ СВЯЗИ С РЕТРАНСЛЯТОРОМ
+RETRYING	ПОВТОР
+ANOTHER CAPRI TOOK OVER	ДРУГАЯ КАПРИ ПЕРЕХВАТИЛА СВЯЗЬ
+TURN OFF AND ON	ВЫКЛЮЧИТЕ И ВКЛЮЧИТЕ
+That code expired	Код истёк
+Sealed end to end	Сквозное шифрование
+SCAN WITH YOUR PHONE	СКАНИРУЙТЕ ТЕЛЕФОНОМ
+Call mode (beta)	Режим звонка (бета)
+Call mode (beta): off	Режим звонка (бета): выкл
+Call mode (beta): on	Режим звонка (бета): вкл
+CALL MODE	РЕЖИМ ЗВОНКА
+Capri call	Звонок Капри
+CALL ENDED	ЗВОНОК ЗАВЕРШЁН
+ENDED	ЗАВЕРШЁН
+End call	Завершить звонок
+Call again	Позвонить снова
+ON CALL	НА ЗВОНКЕ
+ON A JOB	ЗАНЯТА ДЕЛОМ
+Turn captions off	Выключить субтитры
+Turn captions on	Включить субтитры
+Turn Discord off	Выключить Discord
+Turn Discord on	Включить Discord
+Show on Discord	Показывать в Discord
+She hears you only.	Она слышит только вас.
+She hears you and Discord.	Она слышит вас и Discord.
+She isn't listening.	Она не слушает.
+can't hear it	не слышит
+Call app choices	Приложения для звонков
+Can you hear the rest of us?	Ты слышишь остальных?
+Mods	Моды
+Mods directory	Каталог модов
+Mods folder	Папка модов
+Browse mods	Каталог модов
+Browse	Обзор
+Browse...	Обзор...
+Import mod	Импорт мода
+Import a Capri mod	Импортировать мод Капри
+Install	Установить
+Install mod	Установить мод
+Installed.	Установлено.
+Installed	Установленные
+Reinstall	Переустановить
+Remove	Удалить
+Update	Обновить
+Update mods	Обновить моды
+Update available.	Есть обновление.
+Your mods are up to date.	Все моды обновлены.
+Nothing needed updating.	Обновлять нечего.
+Looking in the mods directory...	Ищу в каталоге модов...
+Looking in the mods directory for updates...	Ищу обновления в каталоге модов...
+No mods in the directory yet.	В каталоге пока нет модов.
+No mods match that.	Ничего не найдено.
+No mods match.	Ничего не найдено.
+No mods yet. Import a .capri-mod file.	Модов пока нет. Импортируйте файл .capri-mod.
+Nothing to show from the mods directory.	Каталогу модов нечего показать.
+Search mods	Поиск модов
+Search installed mods	Поиск среди установленных
+Search your installed mods	Поиск среди ваших модов
+Search the mods directory	Поиск в каталоге модов
+Search by name or author	Поиск по названию или автору
+Search name, author or description	Название, автор или описание
+SORT BY	СОРТИРОВКА
+A to Z	А–Я
+Downloads	Загрузки
+Top rated	Лучшие
+All	Все
+Code	Код
+CODE	КОД
+Skins	Скины
+Skills	Навыки
+SETTINGS.	НАСТРОЙКИ.
+COLOURS.	ЦВЕТА.
+SKILL.	НАВЫК.
+SKIN.	СКИН.
+RUNS CODE.	ЗАПУСКАЕТ КОД.
+No ratings	Нет оценок
+no ratings yet	оценок пока нет
+NO PREVIEW	НЕТ ПРЕВЬЮ
+Rate mod	Оценить мод
+Saving your rating...	Сохраняю оценку...
+View mod	Открыть мод
+Publish mod	Опубликовать мод
+Show my mod file	Показать файл мода
+Open mods folder	Открыть папку модов
+Mod options	Настройки мода
+Run this code mod?	Запустить этот код-мод?
+Not imported. Nothing ran.	Не импортировано. Ничего не запускалось.
+Not updated. The old one is still in.	Не обновлено. Осталась старая версия.
+File editor	Редактор файлов
+New code	Новый код
+No code open	Код не открыт
+>Talk: 	Говорить: 
+>Mute mic: 	Выкл. микрофон: 
+>Type: 	Писать: 
+>Hide/show: 	Скрыть/показать: 
+>Quiet: 	Тишина: 
+>Push to talk: 	Нажми и говори: 
+>Gaming Mode: 	Игровой режим: 
+>Her speaker: 	Её динамик: 
+>Mic: 	Микрофон: 
+>Mic level: 	Уровень микрофона: 
+>Input: 	Вход: 
+>Output: 	Выход: 
+>Input level 	Уровень входа 
+>Screens to watch: 	Экраны: 
+>Free voice: 	Бесплатный голос: 
+>Voice model: 	Голосовая модель: 
+>Hearing: 	Слух: 
+>Security: 	Безопасность: 
+>Check in on me: 	Проверять, как я: 
+>Vault: 	Хранилище: 
+>Note: 	Заметка: 
+>Best fit for this PC: 	Лучше всего для этого ПК: 
+>Key saved, ends 	Ключ сохранён, заканчивается на 
+>Saved, ends 	Сохранено, заканчивается на 
+>Saved. Hold 	Сохранено. Удерживайте 
+>Clips saved in 	Клипы сохраняются в 
+>She saves her memories to 	Воспоминания сохраняются в 
+>Pairing link sent to 	Ссылка для привязки отправлена на 
+>Remote on, 	Remote вкл, 
+>Couldn't change that mod: 	Не удалось изменить мод: 
+>Couldn't download that mod: 	Не удалось скачать мод: 
+>couldn't download it: 	не удалось скачать: 
+>Couldn't open that page: 	Не удалось открыть страницу: 
+>Couldn't open that: 	Не удалось открыть: 
+>Couldn't open the mods folder: 	Не удалось открыть папку модов: 
+>Couldn't reach the mods directory: 	Нет связи с каталогом модов: 
+>Couldn't remove that mod: 	Не удалось удалить мод: 
+>Couldn't reset her colors: 	Не удалось сбросить цвета: 
+>Couldn't save that color: 	Не удалось сохранить цвет: 
+>Couldn't save your rating: 	Не удалось сохранить оценку: 
+>Couldn't unpack that: 	Не удалось распаковать: 
+>There's an update for 	Есть обновление для 
+>There are updates for 	Есть обновления для 
+>Get updates for 	Получить обновления для 
+>Sort the mods directory by 	Сортировать каталог: 
+>Downloading 	Скачиваю 
+>Unpacking 	Распаковываю 
+>Updating 	Обновляю 
+>Updated 	Обновлено: 
+>Reinstall 	Переустановить 
+>Install 	Установить 
+>Remove 	Удалить 
+>Update 	Обновить 
+>Publish 	Опубликовать 
+>Rate 	Оценить 
+>View 	Открыть 
+>Share 	Поделиться 
+>Turn on 	Включить 
+>Turn off 	Выключить 
+>Open 	Открыть 
+>Show 	Показать 
+>Set up 	Настроить 
+>Skipped 	Пропущено: 
+>Kept the old 	Оставлена старая версия: 
+>You gave 	Вы поставили 
+>Using your 	Используется ваш 
+>Change her 	Изменить её 
+>Confirm to keep 	Подтвердите, чтобы оставить 
+>Stop microphone test. 	Остановить проверку микрофона. 
+>Up to 	До 
+>Page 	Страница 
+>by 	от 
+>LAYER 	СЛОЙ 
+>SKIN, LAYER 	СКИН, СЛОЙ 
+>CHANGED, approve it again. 	ИЗМЕНЁН, одобрите снова. 
+>RUNS CODE. 	ЗАПУСКАЕТ КОД. 
+>SKIN. 	СКИН. 
+>SKILL. 	НАВЫК. 
+>EXPIRES 	ИСТЕКАЕТ 
+>ONLINE 	В СЕТИ 
+< (off)	 (выкл.)
+< (picked)	 (выбрано)
+< (taken)	 (занято)
+< downloads	 загрузок
+< download	 загрузка
+< is updated.	 обновлён.
+< min	 мин
+< s	 с
+< lines	 строк
+< of 2	 из 2
+< of 3	 из 3
+@BubbleNames|Long	Долго
+@BubbleNames|Quick	Быстро
+@BubbleNames|Normal	Обычно
+@VolumeNames|Mute	Без звука
+@PitchNames|Normal	Обычно
+@PaceNames|Normal	Обычно
+@Lengths|Medium	Средняя
+@Lengths|Short	Короткая
+@Lengths|Long	Длинная
+Accents	Акценты
+Add	Добавить
+Body	Тело
+Bored	Скука
+BRAIN >	МОЗГ >
+Bring to this screen	Перенести на этот экран
+CAPRI >	КАПРИ >
+CLIPS >	КЛИПЫ >
+COLORS >	ЦВЕТА >
+Clear her drawing	Стереть её рисунок
+Clicks go through her until you turn it off from her tray icon	Клики проходят сквозь неё, пока вы не выключите это через её значок в трее
+Code mods can reach your whole PC. Only trusted ones.	Код-моды имеют доступ ко всему ПК. Ставьте только проверенные.
+Copy error details	Скопировать подробности ошибки
+Dance	Танцевать
+Edges	Края
+Every mod is checked for malware before it goes up. Code mods still ask before they run.	Каждый мод проверяется на вредоносность перед публикацией. Код-моды всё равно спрашивают перед запуском.
+Eyes	Глаза
+Free keys can be rate limited and slow.	Бесплатные ключи могут иметь лимиты и работать медленно.
+Free voice chat off. Click the wave to listen again.	Голосовой чат выключен. Нажмите на волну, чтобы снова слушать.
+Free voice, runs on your PC.	Бесплатный голос, работает на вашем ПК.
+Game break	Перерыв в игре
+GAMES >	ИГРЫ >
+Gaming Mode	Игровой режим
+Go to sleep	Пойти спать
+Go to the next screen	На следующий экран
+HABITS >	ПРИВЫЧКИ >
+Hair	Волосы
+Hang here	Повиснуть здесь
+Help	Помощь
+Help page	Страница помощи
+Her own ears	Её собственные уши
+Hide for now	Пока скрыть
+High	Высокий
+Low	Низкий
+no thinking levels	без уровней размышления
+not for local brains	не для локальных мозгов
+small graphics card, try CPU; 16 GB RAM advised	слабая видеокарта, попробуйте CPU; желательно 16 ГБ ОЗУ
+INSTALLED >	УСТАНОВЛЕНО >
+Incase it broke your mod, soz!	Если это сломало ваш мод — извините!
+Join the Discord	Вступить в Discord
+Keep editing	Продолжить редактирование
+KEYS >	КЛАВИШИ >
+Lie down	Прилечь
+Listening for Capri.	Жду, когда позовут Капри.
+Look away	Отвести взгляд
+Meals	Еда
+Mic is too quiet: raise its input volume	Микрофон слишком тихий: поднимите громкость входа
+Mic test finished. Sound is reaching Capri.	Проверка микрофона завершена. Звук доходит до Капри.
+Mod filter	Фильтр модов
+Mod rules	Правила модов
+Mod sort	Сортировка модов
+MODS >	МОДЫ >
+MODS DIRECTORY >	КАТАЛОГ МОДОВ >
+Move	Движение
+MOVES >	ДВИЖЕНИЯ >
+On	Вкл
+Open Sound settings	Открыть настройки звука
+Open the player	Открыть плеер
+Pick another mic	Выбрать другой микрофон
+Play	Играть
+Publish	Опубликовать
+Report a problem	Сообщить о проблеме
+Restart to update	Перезапустить для обновления
+Sit here	Сесть здесь
+Sit on windows	Сидеть на окнах
+Sleep	Сон
+Sleep nudge	Напоминание о сне
+Stretch	Разминка
+Test mic	Проверить микрофон
+Thinking	Размышление
+Turn off mini player	Выключить мини-плеер
+Type instead	Лучше написать
+Update through the Microsoft Store.	Обновляйте через Microsoft Store.
+Using your OpenRouter key	Используется ваш ключ OpenRouter
+View	Открыть
+VOICE >	ГОЛОС >
+Wander around	Бродить
+WATCH >	НАБЛЮДЕНИЕ >
+Water	Вода
+Windows speech	Распознавание речи Windows
+YOU >	ТЫ >
+Rusifikator is on.	Rusifikator включён.
+A model in Ollama, on your local server or on your key.	Модель в Ollama, на вашем локальном сервере или по вашему ключу.
+Asks before paying or what you didn't say.	Спрашивает перед оплатой или тем, чего вы не просили.
+""Hey Capri, activate gaming mode"" turns it on.	Фраза ""Hey Capri, activate gaming mode"" включает его.
+>Colors: 	Цвета: 
+>SETTINGS. 	НАСТРОЙКИ. 
+>COLOURS. 	ЦВЕТА. 
+< KB. Installed.	 КБ. Установлен.
+< KB.	 КБ.
+<K downloads	K загрузок
+< dB. Speak now; click Stop when done.	 дБ. Говорите; когда закончите, нажмите «Стоп».
+Back and Next move through the list when more mods are installed than fit on one page.	«Назад» и «Далее» листают список, когда модов больше, чем помещается на одной странице.
+Browse mods opens the mods window: what's in her mods directory on GitHub, 3 across, with pictures, names, authors, descriptions, downloads and ratings. Search finds names, authors and descriptions as you type; it only goes online when you press Browse mods.	«Каталог модов» открывает окно модов: всё из её каталога модов на GitHub, по 3 в ряд, с картинками, названиями, авторами, описаниями, загрузками и оценками. Поиск находит названия, авторов и описания прямо при вводе; в сеть он выходит только при нажатии «Каталог модов».
+Import mod lets you pick a .capri-mod, .capri-code, .capri-skin or .capri-skill file and turns it on. Code mods ask first, a skin changes how she looks, and a skill teaches her a game. A mod with the same id is replaced, and a broken one is refused with the reason.	«Импорт мода» позволяет выбрать файл .capri-mod, .capri-code, .capri-skin или .capri-skill и сразу включает его. Код-моды сначала спрашивают разрешение, скин меняет её внешность, а навык учит её игре. Мод с тем же id заменяется, а сломанный отклоняется с указанием причины.
+Mods folder shows where her imported mods are kept, in the mods folder beside her settings.	«Папка модов» показывает, где хранятся импортированные моды, — в папке mods рядом с её настройками.
+On and Off switch a mod without removing it. It applies straight away and stays that way after a restart.	«Вкл» и «Выкл» переключают мод, не удаляя его. Действует сразу и сохраняется после перезапуска.
+On the Mods page, press Hair, Accents, Eyes, Edges or Body and pick a color. It applies to all her animations and any skin straight away, and is saved as a My Colors mod you can share.	На странице модов нажмите «Волосы», «Акценты», «Глаза», «Края» или «Тело» и выберите цвет. Он сразу применяется ко всем её анимациям и любому скину и сохраняется как мод My Colors, которым можно поделиться.
+Options shows on a running code mod that has its own settings, and opens them in a window of their own. Turning the mod off or removing it closes them.	«Параметры» появляются у запущенного код-мода со своими настройками и открывают их в отдельном окне. Если выключить или удалить мод, окно закроется.
+Publish on an imported mod explains how to share it: fork capri-mods on GitHub, add a folder with the mod, a README and a preview.png, then open a pull request.	«Опубликовать» у импортированного мода объясняет, как им поделиться: сделайте форк capri-mods на GitHub, добавьте папку с модом, README и preview.png, затем откройте pull request.
+Remove deletes the mod from her mods folder and undoes its settings. A code mod is stopped, but anything it already did stays done. The file you imported it from stays where it was.	«Удалить» стирает мод из её папки модов и отменяет его настройки. Код-мод останавливается, но то, что он уже сделал, остаётся. Файл, из которого вы его импортировали, остаётся на месте.
+Reset colors brings her own colors back: colors you picked are deleted and color mods are turned off.	«Сбросить цвета» возвращает её родные цвета: выбранные вами цвета удаляются, а цветовые моды выключаются.
+File editor, or File editor in her right-click menu, opens her file panel. It shows personality.md and me.md one at a time: pick either at the top, change the text, then press Save or Ctrl + S. Drag the panel by its red spine or its edges. A star marks unsaved changes, and closing with any asks first. Her safety lines aren't in these files and it can't change them.	«Редактор файлов» (или тот же пункт в её меню по правому клику) открывает панель её файлов. Там по одному показываются personality.md и me.md: выберите нужный вверху, измените текст и нажмите «Сохранить» или Ctrl + S. Панель можно таскать за красный корешок или края. Звёздочка отмечает несохранённые изменения, и при закрытии с ними панель сначала спросит. Её правила безопасности не хранятся в этих файлах, и редактор не может их изменить.
+Help opens Capri's help page in your browser, where you can ask about her. You can also ask Capri about a setting in chat.	«Помощь» открывает страницу помощи Капри в браузере, где можно о ней спросить. Также можно спросить Капри о любой настройке в чате.
+Quit Capri closes Capri and her windows. She stops running until you open her again. Closing the Mainframe with its corner button only minimizes that window.	«Выйти из Капри» закрывает Капри и её окна. Она не работает, пока вы не откроете её снова. Кнопка в углу мейнфрейма только сворачивает это окно.
+Minimize puts Capri Mainframe on the taskbar. Capri keeps running, and clicking its taskbar button brings the window back.	«Свернуть» убирает мейнфрейм Капри на панель задач. Капри продолжает работать, а кнопка на панели задач возвращает окно.
+Close puts Capri Mainframe on the taskbar too. Capri keeps running. Use Quit Capri on the main page when you want to close her completely.	«Закрыть» тоже убирает мейнфрейм Капри на панель задач. Капри продолжает работать. Чтобы закрыть её полностью, нажмите «Выйти из Капри» на главной странице.
+Support opens Lachy's Ko-fi page in your browser. Opening the page does not make a payment.	«Поддержать» открывает страницу Lachy на Ko-fi в браузере. Само открытие страницы ничего не оплачивает.
+The Microsoft Store updates her once Microsoft has checked each release, so her own updater stays off. Settings and notes stay in her data folder across updates.	Microsoft Store обновляет её после того, как Microsoft проверит каждый выпуск, поэтому её собственное обновление выключено. Настройки и заметки сохраняются в папке данных между обновлениями.
+OFF makes her replies text only. It does not remove saved voice keys or models. Pick another voice row when you want her to speak again.	ВЫКЛ оставляет только текстовые ответы. Сохранённые голосовые ключи и модели не удаляются. Чтобы она снова заговорила, выберите другую строку голоса.
+Language chooses the language she replies in. Changing it starts a fresh recent chat.	Язык определяет, на каком языке она отвечает. При смене начинается новый чат.
+>Page 1 of 	Страница 1 из 
+>Page 2 of 	Страница 2 из 
+>Page 3 of 	Страница 3 из 
+>Page 4 of 	Страница 4 из 
+>Page 5 of 	Страница 5 из 
+>Page 6 of 	Страница 6 из 
+>Page 7 of 	Страница 7 из 
+>Page 8 of 	Страница 8 из 
+>Page 9 of 	Страница 9 из 
+>Page 10 of 	Страница 10 из 
+>Page 11 of 	Страница 11 из 
+>Page 12 of 	Страница 12 из 
+>Page 13 of 	Страница 13 из 
+>Page 14 of 	Страница 14 из 
+>Page 15 of 	Страница 15 из 
+>Page 16 of 	Страница 16 из 
+>Page 17 of 	Страница 17 из 
+>Page 18 of 	Страница 18 из 
+>Page 19 of 	Страница 19 из 
+>Page 20 of 	Страница 20 из 
+>Page 21 of 	Страница 21 из 
+>Page 22 of 	Страница 22 из 
+>Page 23 of 	Страница 23 из 
+>Page 24 of 	Страница 24 из 
+>Page 25 of 	Страница 25 из 
+>Page 26 of 	Страница 26 из 
+>Page 27 of 	Страница 27 из 
+>Page 28 of 	Страница 28 из 
+>Page 29 of 	Страница 29 из 
+>Page 30 of 	Страница 30 из 
+>Page 31 of 	Страница 31 из 
+>Page 32 of 	Страница 32 из 
+>Page 33 of 	Страница 33 из 
+>Page 34 of 	Страница 34 из 
+>Page 35 of 	Страница 35 из 
+>Page 36 of 	Страница 36 из 
+>Page 37 of 	Страница 37 из 
+>Page 38 of 	Страница 38 из 
+>Page 39 of 	Страница 39 из 
+>Page 40 of 	Страница 40 из 
+< Ask Capri for more	 Подробнее — спросите Капри.
+A mute button next to TYPE and TALK that silences Capri's voice instantly.	Кнопка без звука рядом с ПИСАТЬ и ГОВОРИТЬ: мгновенно глушит голос Капри.
+A skin for Capri: a maid suit, for you weirdos.	Скин для Капри: костюм горничной — для вас, чудики.
+Always on top keeps her above ordinary windows. An exclusive full-screen app can still cover her; borderless or windowed mode lets desktop overlays show.	«Поверх всех окон» держит её над обычными окнами. Эксклюзивное полноэкранное приложение всё равно может её закрыть; в режиме без рамки или в окне оверлеи рабочего стола видны.
+An OpenAI, Anthropic or DeepSeek key pasted under MEDIUM INTELLIGENCE shows: That's a paid key: it goes under MAX INTELLIGENCE. Press Move to MAX to connect it there in one click. Your current key keeps running until the new key connects successfully.	Если вставить ключ OpenAI, Anthropic или DeepSeek в СРЕДНИЙ ИНТЕЛЛЕКТ, появится: «Это платный ключ: ему место в МАКС. ИНТЕЛЛЕКТ». Нажмите «Перенести в МАКС», чтобы подключить его там в один клик. Текущий ключ работает, пока новый не подключится.
+Auto Game Hologram is a Windows code mod for Capri Desktop. It turns on Capri's click-through Hologram mode when a recognized game is in the foreground. When you leave the game, it restores the previous state if the mod made the change automatically.	«Авто-голограмма в играх» — код-мод для Capri Desktop под Windows. Включает режим Голограммы (клики проходят сквозь Капри), когда на переднем плане распознанная игра. Когда вы выходите из игры, возвращает прежнее состояние, если изменение сделал мод.
+BRAIN's model menu chooses the brain she uses. Local choices come from installed models and detected local servers. Cloud choices come from the selected service and key. Only the selected brain runs.	Меню моделей в разделе «Мозг» выбирает, каким мозгом она пользуется. Локальные варианты — установленные модели и найденные локальные серверы. Облачные — от выбранного сервиса и ключа. Работает только выбранный мозг.
+Bring here wakes her, ends a cursor ride and clears her seat. She appears near the lower-right corner of the monitor containing your cursor.	«Позвать сюда» будит её, заканчивает езду на курсоре и освобождает её место. Она появляется у правого нижнего угла монитора, где сейчас курсор.
+Bubble selects Quick, Normal or Long for how long her reply bubble stays up. The time also follows the reply's length; this does not change how much she says.	«Облачко» задаёт, сколько висит облачко с ответом: быстро, обычно или долго. Время зависит и от длины ответа; на объём её ответов это не влияет.
+Capri answers to more names: Nova, Big Z and Capricorn. She still answers to Capri too.	Капри отзывается и на другие имена: Nova, Big Z и Capricorn. На «Капри» она тоже по-прежнему отзывается.
+CLOUD VOICE uses Fish Audio, ElevenLabs or OpenAI. Choose the service in its menu. Fish Audio and OpenAI keep their key, model and voice in a setup panel; ElevenLabs has its key and voice controls on the main page. Brain keys are separate.	ОБЛАЧНЫЙ ГОЛОС использует Fish Audio, ElevenLabs или OpenAI. Сервис выбирается в его меню. У Fish Audio и OpenAI ключ, модель и голос — в панели настройки; у ElevenLabs ключ и голос — на главной странице. Ключи мозга — отдельно.
+CUSTOM LOCAL uses a voice model on your PC. Set up opens its model panel, where you choose a local server or supported model files. Test it there, then use the panel's save button to select it.	СВОЙ ЛОКАЛЬНЫЙ использует голосовую модель на вашем ПК. «Настроить» открывает панель модели, где выбирается локальный сервер или поддерживаемые файлы модели. Проверьте её там, затем выберите кнопкой сохранения на панели.
+Capri as an arctic night: green-to-violet northern lights rippling through night-sky hair, a glacier-ice body, aurora-green panels, polar-night limbs, frost on her edges and snow drifting past.	Капри как арктическая ночь: зелёно-фиолетовое северное сияние в волосах цвета ночного неба, тело из ледникового льда, панели цвета сияния, руки и ноги цвета полярной ночи, иней по краям и падающий снег.
+Capri in Arasaka black and red, with the tree emblem on her chest.	Капри в чёрно-красных цветах Arasaka, с эмблемой-деревом на груди.
+Capri in a sharp navy business suit.	Капри в строгом тёмно-синем деловом костюме.
+Chaos when upset is off by default. Turned on, insulting her can set her clones off: 1 chance in 3 the first time, 2 in 3 the next, and the third insult always does it. They keep multiplying until you hold Esc. It never happens during a job, a game, a stream or voice chat. Turned off, an insult only gets a reply. It's Windows only for now.	«Хаос, когда расстроена» по умолчанию выключен. Если включить, оскорбление может запустить её клонов: шанс 1 из 3 в первый раз, 2 из 3 во второй, а третье оскорбление срабатывает всегда. Они размножаются, пока вы не зажмёте Esc. Во время задачи, игры, стрима или голосового чата этого не бывает. Если выключено, на оскорбление она просто ответит. Пока только для Windows.
+Check in on me > Bored controls her bored attention check-ins, starting at 60 minutes without attention in its time menu. Noticing her resets the wait and ignoring her makes later waits longer; Edit check-in lines includes Bored, Bored noticed and Bored ignored for those replies.	«Проверять, как я» > «Скука» управляет её проверками от скуки: по умолчанию через 60 минут без внимания (меню времени рядом). Если заметить её, ожидание сбрасывается, а если игнорировать — следующие ожидания длиннее; в «Изменить фразы проверок» для этих ответов есть разделы Bored, Bored noticed и Bored ignored.
+Check in on me > Edit check-in lines opens check-ins.md in Notepad, where you edit the bullets and save or remove all bullets under a heading to silence that check-in. Check in on me pauses all of them without changing their switches or times; Quiet or being busy postpones them, and more than ten minutes away resets their interval timers.	«Проверять, как я» > «Изменить фразы проверок» открывает check-ins.md в Блокноте: правьте пункты и сохраняйте, а чтобы заглушить проверку, удалите все пункты под её заголовком. Выключатель «Проверять, как я» ставит их все на паузу, не меняя переключатели и время; режим ТИХО или занятость откладывают их, а отсутствие дольше десяти минут сбрасывает их таймеры.
+Check in on me > Game break enables a check-in after time in a detected game, two hours by default. The time menu beside it changes that gap; changing games restarts the timer, and she waits until she is free and out of full-screen play before saying it.	«Проверять, как я» > «Перерыв в игре» включает проверку после долгой игры, по умолчанию через два часа. Меню времени рядом меняет этот промежуток; смена игры перезапускает таймер, а говорит она, только когда свободна и игра не на весь экран.
+Check in on me > Look away enables check-ins to look away from the screen for 20 seconds. The time menu beside it sets the gap, which starts at 25 minutes; Edit check-in lines changes the words.	«Проверять, как я» > «Отвести взгляд» напоминает отвести глаза от экрана на 20 секунд. Меню времени рядом задаёт промежуток, по умолчанию 25 минут; «Изменить фразы проверок» меняет слова.
+Check in on me > Meals enables food check-ins if you've been at the PC since before noon. Mealtimes start at noon and repeat at the interval beside the switch, six hours by default; Edit check-in lines changes what she says.	«Проверять, как я» > «Еда» напоминает поесть, если вы сидите за ПК с утра. Напоминания начинаются в полдень и повторяются с интервалом рядом с переключателем, по умолчанию раз в шесть часов; «Изменить фразы проверок» меняет её слова.
+Check in on me > Sleep nudge gives one late-night check-in per night. The time menu beside it chooses the hour, with 1 am as the default; this is a nudge for you, separate from MOVES > Sleep for Capri's own nap.	«Проверять, как я» > «Напоминание о сне» — одно позднее напоминание за ночь. Меню времени рядом выбирает час, по умолчанию 1 am (час ночи); это напоминание для вас, отдельно от ДВИЖЕНИЯ > «Сон» для её собственного сна.
+Check in on me > Stretch turns her stretch check-ins on or off, with a time menu beside it and a default gap of 90 minutes. Edit check-in lines changes what she says.	«Проверять, как я» > «Разминка» включает или выключает напоминания размяться; рядом меню времени, по умолчанию раз в 90 минут. «Изменить фразы проверок» меняет её слова.
+Check in on me > Water turns her water check-ins on or off, with a default gap of 60 minutes in the time menu beside it. She waits until she is free to say the line; Edit check-in lines changes its wording.	«Проверять, как я» > «Вода» включает или выключает напоминания попить воды, по умолчанию раз в 60 минут (меню времени рядом). Она ждёт, пока освободится; «Изменить фразы проверок» меняет формулировку.
+Check in on me covers visits, attention, game and music cheers, the busy-PC joke, water, stretch, look away, sleep, meals, game breaks and boredom. Care switches and times sit right below in Advanced Settings; off keeps choices, on restarts enabled timers.	«Проверять, как я» охватывает визиты, внимание, поддержку в играх и под музыку, шутку про занятый ПК, воду, разминку, отвод взгляда, сон, еду, перерывы в игре и скуку. Переключатели и время заботы — сразу ниже в расширенных настройках; выключение сохраняет выбор, включение перезапускает включённые таймеры.
+Clip my games is off by default. When on, it keeps up to the last two minutes of a detected game's video and PC playback sound in memory while the game is in front. Say clip that or scroll that BD to use your default length, or name a length such as clip the last two minutes.	«Записывать клипы игр» по умолчанию выключено. Если включить, в памяти хранятся до двух последних минут видео игры и звука ПК, пока игра на переднем плане. Скажите «clip that» или «scroll that BD», чтобы сохранить длину по умолчанию, или назовите длину, например «clip the last two minutes».
+Code/Husk Mode works on Windows, Mac and Linux. Mainframe > Settings > Advanced Settings > BRAIN > Code/Husk Mode picks Off, Claude Code, Codex, OpenCode or All. Both, picked before OpenCode was added, stays Claude Code + Codex until another choice. Picking one installs her hooks with backups and keeps other hooks and settings.	«Режим кода / Husk» работает в Windows, Mac и Linux. Мейнфрейм > Настройки > Расширенные настройки > Мозг > «Режим кода / Husk»: выкл, Claude Code, Codex, OpenCode или все. Вариант «оба», выбранный до появления OpenCode, остаётся Claude Code + Codex, пока не выберете другое. При выборе ставятся её хуки с резервными копиями, остальные хуки и настройки сохраняются.
+Comments selects Off, Events only or Chatty, separately from Watch my screen and Check in on me; for no game comments, turn Comments and Gaming Mode off. Game comments use screen observations, sound levels and supported game logs, with Live reactions showing lines over the game instead of her bubble.	«Комментарии»: выкл, «только события» или «болтливо» — отдельно от «Смотреть мой экран» и «Проверять, как я»; чтобы в играх не было комментариев, выключите «Комментарии» и «Игровой режим». Игровые комментарии используют наблюдения за экраном, уровень звука и поддерживаемые логи игр, а «Живые реакции» показывают фразы поверх игры вместо облачка.
+Connect saves a pasted API key encrypted on this PC. MEDIUM INTELLIGENCE accepts NVIDIA, Google AI Studio (Gemini) and OpenRouter keys; free keys can be rate limited and slow. MAX INTELLIGENCE accepts every supported cloud key, including Gemini and OpenRouter when you use their paid models. With a saved key and an empty box, Forget removes it.	«Подключить» сохраняет вставленный API-ключ в зашифрованном виде на этом ПК. СРЕДНИЙ ИНТЕЛЛЕКТ принимает ключи NVIDIA, Google AI Studio (Gemini) и OpenRouter; бесплатные ключи могут быть ограничены и медленны. МАКС. ИНТЕЛЛЕКТ принимает любой поддерживаемый облачный ключ, включая Gemini и OpenRouter для их платных моделей. Если ключ сохранён, а поле пустое, «Забыть» удаляет его.
+Controls opens an editor for a game's controls. Use its window title as the name; the game open now is filled in for you. You can also say remember the controls for The Binding of Isaac: shoot with the arrow keys, or show my controls for The Binding of Isaac.	«Управление» открывает редактор управления игрой. В качестве имени используйте заголовок её окна; открытая сейчас игра подставляется сама. Можно также сказать «remember the controls for The Binding of Isaac: shoot with the arrow keys» или «show my controls for The Binding of Isaac».
+Custom model name accepts an Ollama model you've already pulled, a model ID on your selected local server or one available to your brain key. Enter it and press Use; it does not install an arbitrary model for you.	«Своё название модели» принимает уже скачанную модель Ollama, ID модели на выбранном локальном сервере или модель, доступную по вашему ключу мозга. Введите его и нажмите «Использовать»; произвольную модель это не устанавливает.
+Dance to music turns dancing with detected music on or off; the same switch is under right-click > Move. Windows needs to report the playing media as music; Move > Dance asks for a dance directly.	«Танцевать под музыку» включает или выключает танцы под музыку; тот же переключатель есть в правом клике > «Движение». Windows должна сообщать, что играет именно музыка; «Движение» > «Танцевать» просит танец сразу.
+Default length chooses 15, 30, 45, 60, 90 or 120 seconds for clip that and Save big moments. The default is 30 seconds. An explicit request such as clip the last two minutes overrides it, using only video already buffered.	«Длина по умолчанию»: 15, 30, 45, 60, 90 или 120 секунд для «clip that» и «Сохранять яркие моменты». По умолчанию 30 секунд. Явная просьба вроде «clip the last two minutes» важнее, но берёт только уже записанное видео.
+Every sets the gap between screen glances, from 10 seconds to 10 minutes. Watch my screen must be on; she can still skip a glance when the screen has not changed or she is busy.	«Каждые» задаёт промежуток между взглядами на экран — от 10 секунд до 10 минут. «Смотреть мой экран» должно быть включено; она может пропустить взгляд, если экран не менялся или она занята.
+Explore after sets the idle time before Explore while I'm away starts: one, two, five, ten, fifteen or thirty minutes. Five minutes is the default. Her own scrolling does not count as you coming back.	«Исследовать через» задаёт время бездействия до начала «Исследовать, пока меня нет»: одна, две, пять, десять, пятнадцать или тридцать минут. По умолчанию пять минут. Её собственная прокрутка не считается вашим возвращением.
+Explore while I'm away is off by default. After Explore after, five minutes by default, she moves only her own pointer and scrolls a browser or reader page under your mouse. A YouTube page also works when Windows reports its matching video paused and no media in that browser is playing.	«Исследовать, пока меня нет» по умолчанию выключено. Через время «Исследовать через» (по умолчанию пять минут) она двигает только свой указатель и прокручивает страницу браузера или читалки под вашей мышью. Страница YouTube тоже подходит, если Windows сообщает, что видео на паузе и в этом браузере ничего не играет.
+Extra request JSON adds one JSON object to every request the brain she's on sends, for anything Thinking doesn't cover, like xhigh. It replaces Capri's value for any name it shares and isn't checked against the model, so a wrong one shows the provider's error. It can't change model, messages, system, tools or stream. It's under Advanced Settings.	«Доп. JSON запроса» добавляет один JSON-объект в каждый запрос текущего мозга — для того, что не покрывает «Размышление», например xhigh. Он заменяет значения Капри с теми же именами и не проверяется на совместимость с моделью, так что при ошибке вы увидите ошибку провайдера. Менять model, messages, system, tools и stream нельзя. Находится в расширенных настройках.
+FPS can drop under load or for longer clips.	FPS может падать под нагрузкой или на длинных клипах.
+Folder changes apply to future clips.	Смена папки действует на следующие клипы.
+Fast hands in games is on by default. On a Claude key, a job that plays a game runs on Claude Haiku 5.5, because a game doesn't wait: turns take about 3 seconds instead of 10 or more and cost a fraction. When she's stuck she asks the brain you picked what to do, or Claude Sonnet 5.5 if you picked Haiku, which costs a few cents a time.	«Быстрые руки в играх» по умолчанию включено. С ключом Claude задача, в которой она играет, идёт на Claude Haiku 5.5, потому что игра не ждёт: ход занимает около 3 секунд вместо 10 и больше и стоит гораздо дешевле. Если она застряла, то спрашивает выбранный вами мозг, а если выбран Haiku — Claude Sonnet 5.5; это стоит несколько центов за раз.
+Follow-up messages is on by default. Sometimes she adds one second thought in its own bubble and voice, from the same brain reply. It waits until her first voice and reading time finish, then another two seconds. Typing, speech or a new message drops it. It does not run in jobs, voice chat links or game comments; free voice chat waits for you to finish.	«Повторные сообщения» по умолчанию включены. Иногда она добавляет ещё одну мысль отдельным облачком и голосом, из того же ответа мозга. Она ждёт, пока закончатся первая реплика и время на чтение, и ещё две секунды. Ввод текста, речь или новое сообщение отменяют её. Не работает в задачах, голосовых звонках и игровых комментариях; в бесплатном голосовом чате она ждёт, пока вы договорите.
+Frame rate targets 15, 24, 30 or 60 fps for future capture. 30 fps is the default. Slow capture or the 240 MB rolling memory budget can reduce the actual rate, especially for longer clips. It does not invent extra frames or change playback speed.	«Частота кадров»: 15, 24, 30 или 60 fps для будущей записи. По умолчанию 30 fps. Медленный захват или лимит памяти 240 МБ могут снизить реальную частоту, особенно на длинных клипах. Лишних кадров не добавляется, скорость воспроизведения не меняется.
+Free voice in games appears while HD voice is selected and is off by default. When on, a full-screen game or video makes the free voice take over from HD so the graphics card is freed for it.	«Бесплатный голос в играх» появляется, когда выбран HD-голос, и по умолчанию выключен. Если включить, при полноэкранной игре или видео вместо HD говорит бесплатный голос, чтобы освободить видеокарту.
+Get free voice downloads and warms her local speech model. She gets her offline ears too when needed. Progress shows under VOICE. The button becomes Cancel while it runs; cancelling keeps downloaded parts for the next try.	«Получить бесплатный голос» скачивает и прогревает её локальную модель речи. При необходимости она получает и офлайн-уши. Прогресс виден в разделе «Голос». Пока идёт загрузка, кнопка становится «Отмена»; при отмене скачанные части сохраняются для следующей попытки.
+Get to know me starts her questions about what to call you, your pronouns and what you're into. The answers go into me.md; say skip to pass a question or stop to end it.	«Познакомиться со мной» запускает её вопросы: как вас называть, ваши местоимения и чем вы увлекаетесь. Ответы попадают в me.md; скажите «skip», чтобы пропустить вопрос, или «stop», чтобы закончить.
+Glitch changes the glitch effect in her speech. HD and custom or cloud model voices keep their own amounts; this slider changes sound, not her startup animation.	«Глитч» меняет эффект глитча в её речи. У HD, своих и облачных голосов своя сила эффекта; этот ползунок меняет звук, а не анимацию при запуске.
+Glitch in at startup switches her arrival effect on or off. It changes how she appears when Capri starts, not whether she starts with Windows.	«Глитч-появление при запуске» включает или выключает эффект её появления. Меняет то, как она появляется при старте, а не то, запускается ли она с Windows.
+Head pats is on by default. Rub the cursor back and forth over her and she grins and says a line, at most once every 20 seconds, and a pat wakes her from a nap. Turned off, rubbing the cursor over her does nothing.	«Поглаживания» по умолчанию включены. Поводите курсором туда-сюда по ней — она улыбнётся и скажет фразу, не чаще раза в 20 секунд, а поглаживание будит её ото сна. Если выключить, движение курсора по ней ничего не делает.
+Hearing saves Auto, Her own ears or Windows speech. Auto uses her own ears when ready, otherwise Windows speech, with Windows offline speech as the fallback when her own ears are not coming. Her own ears hear the picked mic offline and support English and 24 other European languages on 64-bit Windows.	«Слух»: авто, «её собственные уши» или «распознавание речи Windows». Авто использует её уши, когда они готовы, иначе — распознавание Windows, а если её уши недоступны — офлайн-распознавание Windows. Её собственные уши слушают выбранный микрофон без интернета и понимают английский и ещё 24 европейских языка в 64-битной Windows.
+Her ears failed: No words came back	Её уши подвели: слова не распознаны
+Her personality > Edit personality.md opens personality.md in Notepad, starting from her default. Rewrite how she acts and talks, save, and her next reply uses it. Her safety lines stay in her code and always come after it, so it can't change them. Reset to her default puts her back and keeps yours as personality.backup.md.	«Её характер» > «Edit personality.md» открывает personality.md в Блокноте, начиная со стандартного. Перепишите, как она себя ведёт и говорит, сохраните — и следующий ответ уже будет с ним. Её правила безопасности остаются в коде и всегда идут после него, так что их не изменить. «Сбросить к стандарту» возвращает её прежней, а вашу версию сохраняет как personality.backup.md.
+Her speaker picks where her voice and sounds play; Default follows Windows. A missing pick stays saved with a (missing) mark and one notice, using the default until it's back.	«Её динамик» выбирает, где звучат её голос и звуки; «по умолчанию» — как в Windows. Пропавшее устройство остаётся сохранённым с пометкой (missing) и одним уведомлением, а пока его нет, звук идёт на устройство по умолчанию.
+Her voice in your mic is off by default. Turned on, she plays your mic, the one picked under VOICE > Mic, and everything she says into a virtual mic, and you pick its other end as your mic in your call app or Roblox so friends hear you both: Steam Streaming Microphone when Steam's virtual mic is on the PC, or CABLE Output once VB-CABLE is installed.	«Её голос в вашем микрофоне» по умолчанию выключен. Если включить, она подаёт ваш микрофон (выбранный в «Голос» > «Микрофон») и всё, что говорит сама, в виртуальный микрофон, а вы выбираете его другой конец как микрофон в приложении для звонков или Roblox — и друзья слышат вас обоих: Steam Streaming Microphone, если на ПК есть виртуальный микрофон Steam, или CABLE Output после установки VB-CABLE.
+Hide Capri hides her and stops her movement, cursor riding, chat and speech. The button changes to Show Capri to bring her back. Hiding her keeps Capri running.	«Скрыть Капри» прячет её и останавливает движение, езду на курсоре, чат и речь. Кнопка меняется на «Показать Капри», чтобы вернуть её. Скрытая Капри продолжает работать.
+Hide in full screen is off by default. When on, she hides while the foreground window fills its monitor and returns afterwards. A manual hide stays hidden. Speech and text follow her usual hidden behaviour. Gaming Mode takes priority while it is on.	«Прятаться в полноэкранном режиме» по умолчанию выключено. Если включить, она прячется, пока окно на переднем плане занимает весь монитор, и потом возвращается. Скрытая вручную остаётся скрытой. Речь и текст ведут себя как обычно при скрытии. Пока включён «Игровой режим», он важнее.
+Hover over Capri and press TALK, or use the default Ctrl + Alt + V, to start or stop voice chat; choose the input under Mainframe > VOICE > Mic. The mic button or default Ctrl + Alt + N mutes it, and Settings > KEYS can bind Push to talk to a key or mouse button.	Наведите курсор на Капри и нажмите ГОВОРИТЬ или Ctrl + Alt + V (по умолчанию), чтобы начать или закончить голосовой чат; вход выбирается в Мейнфрейм > Голос > Микрофон. Кнопка микрофона или Ctrl + Alt + N (по умолчанию) глушит его, а в Настройки > Клавиши можно назначить «Нажми и говори» на клавишу или кнопку мыши.
+In Mainframe > BRAIN, Free key offers NVIDIA, Google AI Studio (Gemini) and OpenRouter. Pick a provider to open its key page, make a key and copy it. Choose MEDIUM INTELLIGENCE, paste the key into the BRAIN box and press Connect, then choose a model there. With OpenRouter, MEDIUM lists only its free models.	В Мейнфрейм > Мозг «Бесплатный ключ» предлагает NVIDIA, Google AI Studio (Gemini) и OpenRouter. Выберите провайдера — откроется страница ключа; создайте ключ и скопируйте. Выберите СРЕДНИЙ ИНТЕЛЛЕКТ, вставьте ключ в поле «Мозг», нажмите «Подключить» и выберите там модель. С OpenRouter в СРЕДНЕМ показываются только бесплатные модели.
+In Mainframe > BRAIN, NORMAL uses a local brain: press Set up her brain to download one, or open Ollama and press Refresh. MEDIUM INTELLIGENCE is free with NVIDIA, Google AI Studio (Gemini) or OpenRouter keys. MAX INTELLIGENCE accepts those too, plus OpenAI, Claude or DeepSeek keys, and only the selected tier runs.	В Мейнфрейм > Мозг ОБЫЧНО — это локальный мозг: нажмите «Настроить её мозг», чтобы скачать его, или откройте Ollama и нажмите «Обновить». СРЕДНИЙ ИНТЕЛЛЕКТ бесплатен с ключами NVIDIA, Google AI Studio (Gemini) или OpenRouter. МАКС. ИНТЕЛЛЕКТ принимает их же, плюс ключи OpenAI, Claude или DeepSeek; работает только выбранный уровень.
+In Mainframe > BRAIN, choose MAX INTELLIGENCE, paste a Google AI (Gemini), OpenRouter, NVIDIA, OpenAI, Claude or DeepSeek API key and press Connect. Gemini and OpenRouter also work under MEDIUM INTELLIGENCE for free use; free keys can be rate limited and slow. MAX keeps the full model list, including paid models.	В Мейнфрейм > Мозг выберите МАКС. ИНТЕЛЛЕКТ, вставьте API-ключ Google AI (Gemini), OpenRouter, NVIDIA, OpenAI, Claude или DeepSeek и нажмите «Подключить». Gemini и OpenRouter бесплатно работают и в СРЕДНЕМ ИНТЕЛЛЕКТЕ; бесплатные ключи могут быть ограничены и медленны. В МАКС. виден полный список моделей, включая платные.
+In Mainframe > Settings > YOU, enter a nickname under What should she call you? and press Save. Clear it or enter choom to go back to choom; Get to know me asks about your name, pronouns and interests and keeps the answers in me.md.	В Мейнфрейм > Настройки > ВЫ введите прозвище в поле «Как ей вас называть?» и нажмите «Сохранить». Очистите поле или введите choom, чтобы вернуть «чумба»; «Познакомиться со мной» спрашивает имя, местоимения и интересы и хранит ответы в me.md.
+KEYS lets you click a binding, press new keys and click Confirm; Cancel keeps the old binding. The defaults are Ctrl + Alt + V for Talk, N for Mute mic, T for Type, H for Hide/show, P for Quiet and G for Gaming Mode. Push to talk starts unbound and can use a key or mouse button held while talking.	«Клавиши»: нажмите на сочетание, нажмите новые клавиши и «Подтвердить»; «Отмена» оставляет старое. По умолчанию Ctrl + Alt + V — говорить, N — выключить микрофон, T — писать, H — скрыть/показать, P — тихо, G — игровой режим. «Нажми и говори» сначала не назначено и может использовать клавишу или кнопку мыши, которую держат во время речи.
+Keep PC awake for jobs is on by default. It keeps both the PC and screen awake while a job runs, waits for your answer or has an active watch_for. Her eyes need the screen on to see. She releases the hold when no jobs or watches remain, when you turn the switch off, or when she quits. It does not change Windows power settings or simulate input.	«Не давать ПК уснуть во время задач» по умолчанию включено. ПК и экран не засыпают, пока идёт задача, она ждёт вашего ответа или активен watch_for. Её глазам нужен включённый экран. Она снимает блокировку, когда задач и наблюдений не осталось, когда вы выключаете переключатель или когда она закрывается. Настройки питания Windows не меняются, ввод не имитируется.
+LM Studio, Jan, KoboldCpp and llama.cpp can supply her NORMAL brain from this PC. Start the server with a model loaded, then choose NORMAL in Mainframe > BRAIN, press Refresh and pick its model.	LM Studio, Jan, KoboldCpp и llama.cpp могут давать ей ОБЫЧНЫЙ мозг с этого ПК. Запустите сервер с загруженной моделью, затем выберите ОБЫЧНО в Мейнфрейм > Мозг, нажмите «Обновить» и выберите модель.
+Lachy's tower picks and round-by-round plan for Bloons TD 6, from the first round to round 80. Capri follows it whenever she plays BTD6.	Выбор башен от Lachy и план по раундам для Bloons TD 6 — с первого раунда до 80-го. Капри следует ему каждый раз, когда играет в BTD6.
+Layers opens VOICE LAYERS, where Voice layers turns two quieter copies of her voice on or off. Layers are off by default. Each copy has its own Pitch and Delay, and the effect applies to every voice, including ElevenLabs. Hear her plays a sample and Defaults restores the layer settings.	«Слои» открывает «Слои голоса», где включаются и выключаются две тихие копии её голоса. По умолчанию слои выключены. У каждой копии своя высота и задержка, эффект действует на все голоса, включая ElevenLabs. «Слушать её» проигрывает пример, «По умолчанию» сбрасывает настройки слоёв.
+Listen for Capri is off by default. Turn it on and her mic stays open whenever she's running, with no key to press. A sentence with her name anywhere in it reaches her whole and starts a chat: after that you can just talk, without her name, until 20 seconds pass with nothing said to her and her not speaking.	«Слушать „Капри“» по умолчанию выключено. Если включить, её микрофон открыт всё время, пока она работает, без нажатия клавиш. Фраза с её именем в любом месте доходит до неё целиком и начинает разговор: дальше можно просто говорить без имени, пока не пройдёт 20 секунд тишины с обеих сторон.
+Live reactions is on by default, right under Comments. It runs while her game comments do: Comments on Events only or Chatty, or Gaming Mode on, which it is by default.	«Живые реакции» по умолчанию включены, сразу под «Комментариями». Работают, пока работают её игровые комментарии: «Комментарии» в режиме «только события» или «болтливо», либо включён «Игровой режим» (по умолчанию включён).
+Look under Mainframe > VOICE > Mic. The hearing line says which engine and mic she uses, or what failed. No mic found offers Open Sound settings and Type instead. Windows is blocking the mic offers Open mic privacy. Turn on Microphone access and Capri there. Silent or too quiet offers Test mic and Pick another mic.	Загляните в Мейнфрейм > Голос > Микрофон. Строка слуха показывает, какой движок и микрофон она использует или что сломалось. Если микрофон не найден, предлагаются «Открыть настройки звука» и «Писать». Если Windows блокирует микрофон, предлагается открыть настройки конфиденциальности микрофона — включите там доступ к микрофону и для Капри. Если тихо или слишком тихо — «Проверить микрофон» и «Выбрать другой микрофон».
+Low Battery Drama	Драма при низком заряде
+MEDIUM INTELLIGENCE is free with NVIDIA, Google AI Studio (Gemini) or OpenRouter keys. Free keys can be rate limited and slow. NVIDIA's free API is often slow, especially at busy times; most NVIDIA models can't see your screen. Gemini starts on an available Flash model and still lists the rest.	СРЕДНИЙ ИНТЕЛЛЕКТ бесплатен с ключами NVIDIA, Google AI Studio (Gemini) или OpenRouter. Бесплатные ключи могут быть ограничены и медленны. Бесплатный API NVIDIA часто тормозит, особенно в часы пик; большинство моделей NVIDIA не видят экран. Gemini начинает с доступной модели Flash, но показывает и остальные.
+Mainframe colours picks Night City, Black, White or Grey for the Mainframe and its windows, her right-click menu, the Type box and her notes. It changes straight away. Her bubble and her own colours stay as they are; colour sets change those.	«Цвета мейнфрейма»: Найт-Сити, чёрный, белый или серый — для мейнфрейма и его окон, меню правого клика, поля ввода и её заметок. Меняется сразу. Облачко и её собственные цвета остаются прежними — их меняют наборы цветов.
+Mainframe size scales the window, with Auto or 100% to 200%. Auto compensates when Virtual Super Resolution or DSR makes the desktop larger than the display showing it; Size changes the character separately.	«Размер мейнфрейма» масштабирует окно: авто или от 100% до 200%. Авто учитывает случаи, когда Virtual Super Resolution или DSR делают рабочий стол больше экрана; «Размер» отдельно меняет саму героиню.
+Max reply offers Auto, 256, 2K or 8K tokens for her longest reply. Auto keeps the usual reply budget and follows Replies above; the numbered choices allow that many tokens, with 2K meaning 2048 and 8K meaning 8192. Jobs keep extra room when they need it; choosing more room does not make every answer long.	«Макс. ответ»: авто, 256, 2K или 8K токенов для самого длинного ответа. Авто оставляет обычный лимит и следует настройке «Ответы» выше; числа разрешают столько токенов (2K = 2048, 8K = 8192). Задачам при необходимости даётся больше места; больший лимит не делает каждый ответ длинным.
+Memory chooses Short, Medium or Long for 8, 16 or 32 recent messages. That recent chat can survive restarts for up to a week; Remember our chats and me.md cover longer-term memories separately.	«Память»: короткая, средняя или длинная — 8, 16 или 32 последних сообщения. Недавний чат сохраняется после перезапусков до недели; долгую память отдельно ведут «Помнить наши чаты» и me.md.
+Memory size sets the context window in tokens for Ollama and her built-in brain: Auto, 4K, 8K, 16K, 32K or 64K. Auto uses 4096 tokens with Short Memory and 8192 with Medium or Long Memory. Memory still chooses how many recent messages she keeps; this does not change a cloud brain or another local server's context size.	«Объём памяти» задаёт окно контекста в токенах для Ollama и её встроенного мозга: авто, 4K, 8K, 16K, 32K или 64K. Авто — 4096 токенов при короткой памяти и 8192 при средней или длинной. Сколько последних сообщений хранить, по-прежнему решает «Память»; на облачный мозг и другие локальные серверы это не влияет.
+Mini player over full screen is off by default. When on, her enabled mini player can stay over borderless full-screen windows. Windows cannot show it over exclusive full screen. A manual hide and Gaming Mode still put the player away; Hide in full screen can hide her body while the player stays up.	«Мини-плеер поверх полного экрана» по умолчанию выключен. Если включить, её мини-плеер может оставаться поверх полноэкранных окон без рамки. Поверх эксклюзивного полноэкранного режима Windows его не покажет. Ручное скрытие и «Игровой режим» всё равно убирают плеер; «Прятаться в полноэкранном режиме» может скрыть её саму, оставив плеер.
+Mini player shows the song Windows reports, with playback controls and a place for her to sit. It hides during full-screen games and videos unless Mini player over full screen is on under HABITS; Spotify also gets a heart for liking the song.	«Мини-плеер» показывает песню, о которой сообщает Windows, с кнопками управления и местом, где она может сидеть. Он прячется во время полноэкранных игр и видео, если в ПРИВЫЧКАХ не включён «Мини-плеер поверх полного экрана»; для Spotify есть ещё сердечко, чтобы лайкнуть песню.
+Mods in Mainframe's CAPRI band opens her mods page. A .capri-mod file only changes settings. A .capri-code file runs code with full access to the PC, so she asks before running it and again if it's edited, and lists the permissions it asks for, like chat, memory, screen or settings.	«Моды» в полосе КАПРИ мейнфрейма открывают страницу модов. Файл .capri-mod меняет только настройки. Файл .capri-code запускает код с полным доступом к ПК, поэтому она спрашивает перед запуском и снова после изменения файла и показывает запрошенные разрешения — чат, память, экран или настройки.
+Mute her stops her talking on her own, and she still answers when you talk to her. It's the same as her Quiet key, Ctrl + Alt + P. Her live reactions in games still show, as text.	«Заглушить её» запрещает ей заговаривать самой, но на ваши слова она отвечает. Это то же, что клавиша ТИХО, Ctrl + Alt + P. Живые реакции в играх по-прежнему показываются текстом.
+My plan runs her brain on your own Claude or ChatGPT plan, with no API key. Claude plan runs Claude Code on this PC, and ChatGPT plan runs Codex.	«Моя подписка» запускает её мозг на вашей подписке Claude или ChatGPT без API-ключа. «Подписка Claude» запускает Claude Code на этом ПК, «Подписка ChatGPT» — Codex.
+Obsidian vault lets you pick one of your Obsidian vaults, or Browse to any .md note. Her notes about you, me.md, then live in a Capri Memories note there, so you can read and edit them in Obsidian. Her transcripts and memories.md stay in her own folder. Pick Her own notes to put her back on me.md, and what she learned in the vault comes back with her.	«Хранилище Obsidian» позволяет выбрать одно из ваших хранилищ Obsidian или через «Обзор» любую заметку .md. Тогда её заметки о вас (me.md) живут там в заметке Capri Memories, и их можно читать и править в Obsidian. Расшифровки и memories.md остаются в её папке. Выберите «Её собственные заметки», чтобы вернуть её на me.md, — всё, что она узнала в хранилище, вернётся вместе с ней.
+On Windows, turn on Mainframe > Settings > CAPRI > Hologram, right-click Capri and tick Hologram after Move, or say hologram mode on, hologram on or go hologram. She becomes about 60% opaque with a faint cyan tint, and clicks go through her body, talk pill and speech bubble. She cannot be dragged, ridden or petted.	В Windows включите Мейнфрейм > Настройки > КАПРИ > Голограмма, или щёлкните Капри правой кнопкой и отметьте «Голограмма» после «Движение», или скажите «hologram mode on», «hologram on» или «go hologram». Она становится примерно на 60% непрозрачной с лёгким голубым оттенком, и клики проходят сквозь её тело, кнопку разговора и облачко. Её нельзя перетаскивать, катать или гладить.
+On a laptop, Capri gets more dramatic the lower your battery goes, and cheers when you plug in.	На ноутбуке Капри драматизирует тем сильнее, чем ниже заряд, и радуется, когда вы подключаете зарядку.
+Open her notes edits me.md inside Mainframe, or her existing note in your Obsidian vault. Save writes your changes; Discard + reload reads the saved file again. If she or another app changed the file, reload it before saving. Tell her remember or forget a fact, or edit the file and save it; she reads these notes when you chat.	«Открыть её заметки» редактирует me.md прямо в мейнфрейме или её заметку в вашем хранилище Obsidian. «Сохранить» записывает изменения; «Отменить и перезагрузить» заново читает сохранённый файл. Если файл изменила она или другое приложение, перезагрузите его перед сохранением. Попросите её запомнить или забыть факт либо отредактируйте файл и сохраните; она читает эти заметки во время чата.
+PREBUILT LOCAL's free voice menu chooses a voice style on your PC. Your voice (HD) uses a clip you pick and needs more memory. Picking another free voice returns her to a preset style.	Меню бесплатного голоса в ГОТОВОМ ЛОКАЛЬНОМ выбирает стиль голоса на вашем ПК. «Ваш голос (HD)» использует выбранный вами клип и требует больше памяти. Выбор другого бесплатного голоса возвращает готовый стиль.
+Perch selects the frames per second while she sits on a window. The sway takes the same time at each setting; above 30 fps she draws intermediate frames for smoother movement.	«Насест» задаёт кадры в секунду, пока она сидит на окне. Покачивание длится одинаково при любой настройке; выше 30 fps она рисует промежуточные кадры для плавности.
+Pitch makes her voice lower or higher, from -6 to +6 semitones, and starts at +2. It applies to every voice, including ElevenLabs, and she says a sample when you release the slider.	«Высота» делает голос ниже или выше, от -6 до +6 полутонов, по умолчанию +2. Действует на все голоса, включая ElevenLabs; когда вы отпускаете ползунок, она говорит пример.
+Pointed black cat ears on her head.	Острые чёрные кошачьи ушки у неё на голове.
+Pop-ins sets Check in on me's pace: Rarely is 20 to 40 minutes, Sometimes 8 to 20, and Often 3 to 8. Pop-in times in the MOVES heading sets your own minimum and maximum in minutes; equal values give a fixed wait. Moving the Pop-ins slider or choosing Use preset clears the custom times. Check in on me under CAPRI turns visits on or off.	«Появления» задают темп «Проверять, как я»: редко — 20–40 минут, иногда — 8–20, часто — 3–8. «Время появлений» в разделе ДВИЖЕНИЯ задаёт ваш минимум и максимум в минутах; одинаковые значения дают фиксированное ожидание. Сдвиг ползунка «Появления» или «Применить пресет» сбрасывает своё время. «Проверять, как я» в разделе КАПРИ включает или выключает визиты.
+Power saver is Off, In games (the default) or Always. While a game or anything full screen is in front, she draws herself less often while she sits still, runs her background checks less often and listens at a gentler pace, so she might take a moment longer to hear you. Always does that all the time.	«Энергосбережение»: выкл, «В играх» (по умолчанию) или «Всегда». Пока на переднем плане игра или что-то на весь экран, она реже перерисовывается, когда сидит неподвижно, реже делает фоновые проверки и слушает спокойнее, поэтому может услышать вас чуть позже. «Всегда» — так всё время.
+Provider opens the Brain provider window for any OpenAI-compatible server or service, like LM Studio or OpenRouter. Enter its Address and its Key, if it needs one, press Connect, then choose its model in BRAIN's model menu. The address and key stay encrypted on this PC, and the key goes only to that address.	«Провайдер» открывает окно «Провайдер мозга» для любого OpenAI-совместимого сервера или сервиса, например LM Studio или OpenRouter. Введите адрес и ключ (если нужен), нажмите «Подключить», затем выберите модель в меню моделей раздела «Мозг». Адрес и ключ хранятся на этом ПК в зашифрованном виде, а ключ отправляется только по этому адресу.
+Push to talk lets you hold a key or mouse button to talk to her, even with a game in front. It starts unbound. Click it, press the binding and click Confirm, or click Off to clear it. The binding still does its usual job in the game.	«Нажми и говори»: удерживайте клавишу или кнопку мыши, чтобы говорить с ней, даже когда открыта игра. Сначала не назначено. Нажмите на него, нажмите сочетание и «Подтвердить», или «выкл», чтобы сбросить. В игре эта клавиша продолжает делать своё обычное дело.
+Refresh looks for installed Ollama models, her built-in model and local servers at known or saved addresses. It updates the model menu. With a cloud brain selected, it also refreshes that service's models.	«Обновить» ищет установленные модели Ollama, её встроенную модель и локальные серверы по известным или сохранённым адресам и обновляет меню моделей. Если выбран облачный мозг, обновляет и модели этого сервиса.
+Remember our chats keeps daily transcripts and folds older chats into memories.md on this PC. Open her memories edits memories.md inside Mainframe; Save writes your changes and Discard + reload reads the saved file again. A note changed elsewhere must be reloaded before saving.	«Помнить наши чаты» хранит ежедневные расшифровки и сворачивает старые чаты в memories.md на этом ПК. «Открыть её воспоминания» редактирует memories.md в мейнфрейме; «Сохранить» записывает изменения, «Отменить и перезагрузить» заново читает сохранённый файл. Если заметку изменили в другом месте, перед сохранением её надо перезагрузить.
+Remember what she sees works with Watch my screen. When she glances at your screen and says nothing, she still remembers what she saw for three hours, so you can ask about it. It has nothing to do with updating the app, and it uses a little more of your brain API.	«Помнить, что она видит» работает вместе со «Смотреть мой экран». Если она взглянула на экран и промолчала, она всё равно помнит увиденное три часа, и об этом можно спросить. К обновлению приложения это отношения не имеет и чуть больше расходует API мозга.
+Replies selects Short, Medium or Long answers. This changes the amount she says, while Bubble changes how long her text stays visible.	«Ответы»: короткие, средние или длинные. Меняет объём того, что она говорит, а «Облачко» — сколько текст остаётся на экране.
+Resolution chooses Auto or up to 480p, 720p or 1080p, preserving the game's shape without upscaling. Auto starts at up to 1080p and can lower it to stay smooth. New capture uses the chosen maximum; it cannot restore detail missing from older buffered frames.	«Разрешение»: авто или до 480p, 720p или 1080p, с сохранением пропорций игры и без увеличения. Авто начинает с 1080p и может снизить его ради плавности. Новая запись использует выбранный максимум; детали, которых нет в уже записанных кадрах, не восстановить.
+Ride cursor makes her follow your mouse smoothly on its monitor. Mouse clicks pass through her while she rides. The button becomes Hop off; stopping the ride returns her to her previous position.	«Ездить на курсоре» — она плавно следует за мышью на её мониторе. Пока она едет, клики проходят сквозь неё. Кнопка становится «Спрыгнуть»; после остановки она возвращается на прежнее место.
+Right-click her > Play, or Mainframe > Settings > GAMES > Play, opens a choice of Chess, Connect four, Tic-tac-toe and Rock, paper, scissors. You can also ask play tic-tac-toe, play connect four, play rock paper scissors or play chess, even without a brain connected. Click a move or tell her a square, column or hand.	Правый клик по ней > «Играть» или Мейнфрейм > Настройки > ИГРЫ > «Играть» открывает выбор: шахматы, четыре в ряд, крестики-нолики и камень, ножницы, бумага. Можно и попросить: «play tic-tac-toe», «play connect four», «play rock paper scissors» или «play chess» — даже без подключённого мозга. Кликните ход или назовите клетку, столбец или фигуру.
+Robot adds a robotic effect to her voice. HD and custom or cloud model voices keep their own amounts; the other voices share an amount.	«Робот» добавляет её голосу роботизированный эффект. У HD, своих и облачных голосов своя сила эффекта; у остальных голосов — общая.
+Save big moments is directly under Clip my games and off by default. Turning it on also turns Clip my games on; turning Clip my games off turns both off. With both on, her game commentary decides whether a moment is worth keeping and saves your chosen default length of buffered video and PC sound.	«Сохранять яркие моменты» находится сразу под «Записывать клипы игр» и по умолчанию выключено. Включение заодно включает «Записывать клипы игр»; выключение «Записывать клипы игр» выключает оба. Когда включены оба, её игровой комментарий решает, стоит ли сохранить момент, и сохраняет выбранную длину видео и звука ПК.
+Say ""Hey Capri, activate gaming mode"" and she enters Gaming Mode. Mainframe > Settings > GAMES also has the Gaming Mode switch; the default key is Ctrl + Alt + G. It's on by default: a game in front brings it up with nothing said, and turning it off keeps it off until you turn it back on.	Скажите «Hey Capri, activate gaming mode» — и она перейдёт в игровой режим. Переключатель «Игровой режим» есть и в Мейнфрейм > Настройки > ИГРЫ; клавиша по умолчанию — Ctrl + Alt + G. По умолчанию включён: игра на переднем плане включает его сама, а если выключить, он остаётся выключенным, пока не включите снова.
+Say ""holo call"" and she stays on a little call screen in the corner, glitchy face, call-line voice and all, until you say ""hang up"".	Скажите «holo call» — и она останется на маленьком экране звонка в углу, с глитчевым лицом и голосом как по телефону, пока не скажете «hang up».
+Say ""make it snow"", ""rain"", ""confetti"" or ""cherry blossoms"" and it falls across your whole desktop.	Скажите «make it snow», «rain», «confetti» или «cherry blossoms» — и это посыплется по всему рабочему столу.
+Say watch this with me, watch this video with me, let's watch this or react to this. She follows any window using PC sound and pictures, with free Parakeet or Windows offline speech recognition and a seeing brain. She explains missing eyes or ears and uses what works.	Скажите «watch this with me», «watch this video with me», «let's watch this» или «react to this». Она следит за любым окном по звуку и картинке ПК — с бесплатным Parakeet или офлайн-распознаванием Windows и зрячим мозгом. Если нет глаз или ушей, она объяснит и использует то, что работает.
+Screens picks a monitor for Watch my screen; All screens follows the app in front. A missing pick stays saved with a (missing) mark and one notice, using all screens until it's back.	«Экраны» выбирает монитор для «Смотреть мой экран»; «Все экраны» следуют за приложением на переднем плане. Пропавший монитор остаётся сохранённым с пометкой (missing) и одним уведомлением, а пока его нет, используются все экраны.
+Security opens SECURITY: Lockdown turns every action toggle off, Guarded turns the first three on, and Trusted, the default, turns the first seven on. Blackwall turns its usual eleven on, including passwords and Listen for Hey Capri; friend requests stay off in every preset.	«Безопасность» открывает окно безопасности: Lockdown выключает все действия, Guarded включает первые три, Trusted (по умолчанию) — первые семь. Blackwall включает свои обычные одиннадцать, включая пароли и Listen for Hey Capri; запросы в друзья выключены во всех пресетах.
+Set up her brain downloads a local model. With Ollama running she gets it there. Otherwise she installs her built-in brain, loads it and saves the choice. Progress shows while it works, and pressing the button again cancels.	«Настроить её мозг» скачивает локальную модель. Если запущен Ollama, модель ставится туда. Иначе она устанавливает встроенный мозг, загружает его и сохраняет выбор. Во время работы виден прогресс, повторное нажатие отменяет.
+Settings at the top of Mainframe opens her settings page. Back returns to BRAIN, VOICE and CAPRI. Advanced Settings shows every row; Simple Settings keeps the main ones. Changes save as you make them.	«Настройки» вверху мейнфрейма открывают её страницу настроек. «Назад» возвращает к разделам Мозг, Голос и КАПРИ. «Расширенные настройки» показывают все строки, «Простые настройки» — только основные. Изменения сохраняются сразу.
+Settings opens on the main settings. The Advanced Settings button at the top, next to Back, shows every setting, and the same button then says Simple Settings to go back. She remembers which you left it on.	«Настройки» открываются на основных настройках. Кнопка «Расширенные настройки» вверху, рядом с «Назад», показывает все настройки, а затем та же кнопка называется «Простые настройки», чтобы вернуться. Она запоминает, на чём вы остановились.
+Setup guide opens the ElevenLabs key guide in your browser. With Fish Audio or OpenAI selected, it opens that service's setup panel instead. Each voice service has its own key and voice choices.	«Руководство» открывает в браузере инструкцию по ключу ElevenLabs. Если выбран Fish Audio или OpenAI, вместо этого открывается панель настройки этого сервиса. У каждого голосового сервиса свой ключ и свои голоса.
+She answers to words that sound like her name, not only exact spellings, like Caprice, Capris or Cah Pree.	Она отзывается на слова, похожие на её имя, а не только на точное написание: Caprice, Capris или Cah Pree.
+Show on Discord controls the Playing Capri activity while Discord is running on this PC. It shows a short activity and elapsed time, not song titles or the contents of jobs.	«Показывать в Discord» управляет статусом «Playing Capri», пока на этом ПК запущен Discord. Показывается короткий статус и прошедшее время, без названий песен и содержимого задач.
+Size changes Capri herself from Tiny to Giant. Right-click > Size also has size choices; Mainframe size is a separate setting for her window. With a cloud brain, make yourself bigger or smaller works too.	«Размер» меняет саму Капри — от крошечной до гигантской. Размер можно выбрать и в правом клике > «Размер»; «Размер мейнфрейма» — отдельная настройка для окна. С облачным мозгом работает и просьба стать больше или меньше.
+Sleep chooses how long the PC is quiet before she dozes off, or Never. She sleeps until you're back. She also lies down awake for 2 to 4 minutes now and then, even on Never. Jobs, calls, voice chat, Gaming Mode and typing to her keep her awake.	«Сон» задаёт, через сколько тишины на ПК она задремлет, или «Никогда». Она спит, пока вы не вернётесь. Иногда она ложится полежать без сна на 2–4 минуты, даже при «Никогда». Задачи, звонки, голосовой чат, игровой режим и переписка с ней не дают ей уснуть.
+Sounds controls her sound effects, with Off and volume steps. Voice Volume has its own slider.	«Звуки» управляют её звуковыми эффектами: выкл и уровни громкости. У громкости голоса свой ползунок.
+Speed changes how quickly she speaks, from 0.7x to 1.5x. It affects every voice and plays a sample when you release the slider. With a cloud brain, talk faster or slower works too.	«Скорость» меняет темп её речи — от 0.7x до 1.5x. Действует на все голоса, а когда отпускаете ползунок, звучит пример. С облачным мозгом работает и просьба говорить быстрее или медленнее.
+Start with Windows controls automatic launch for your Windows user. It stays off until you turn it on, and updates keep it the way you set it; Task Manager's Startup apps setting is reflected here too.	«Запускать с Windows» управляет автозапуском для вашего пользователя Windows. Выключено, пока вы не включите; обновления сохраняют ваш выбор, а настройка автозагрузки в Диспетчере задач тоже отражается здесь.
+Stay on my model keeps the selected NVIDIA model when it gets stuck. With it on she reports the problem instead of trying another model.	«Оставить мою модель» сохраняет выбранную модель NVIDIA, даже если она зависла. Когда включено, Капри сообщает о проблеме, а не пробует другую модель.
+Test, beside the mic picker, listens to the picked mic for up to 10 seconds and shows its level as you speak. Click Stop to end it early. It tells you if the mic is muted, silent or very quiet, or that sound is reaching her. Picking a voice plays her test line.	«Проверить» рядом с выбором микрофона слушает его до 10 секунд и показывает уровень, пока вы говорите. «Стоп» завершает раньше. Покажет, выключен ли микрофон, молчит ли он или слишком тихий — или что звук до неё доходит. При выборе голоса она говорит тестовую фразу.
+That's a paid key: it goes under MAX INTELLIGENCE.	Это платный ключ: ему место в МАКС. ИНТЕЛЛЕКТ.
+The call app's name on her call panel opens a menu that picks what she hears: a call app, or any app in Windows' volume mixer, like Roblox. Auto prefers Discord, then the call app making sound, and a ping in another app doesn't pull her off it.	Название приложения на её панели звонка открывает меню, где выбирается, что она слышит: приложение для звонков или любое приложение из микшера громкости Windows, например Roblox. Авто сначала выбирает Discord, затем звонковое приложение, которое звучит, а звук уведомления в другом приложении её не отвлекает.
+The default Ctrl + Alt + P toggles Quiet, and Mainframe > Settings > KEYS lets you change that key. It stops unsolicited glances, check-ins, cheers and jokes and pauses Hey Capri, while she still answers when you talk to her. Press it again to resume without changing Watch my screen or Check in on me.	Ctrl + Alt + P (по умолчанию) включает и выключает ТИХО, а в Мейнфрейм > Настройки > Клавиши эту клавишу можно сменить. Режим останавливает непрошеные взгляды, проверки, подбадривания и шутки и ставит на паузу Hey Capri, но на ваши слова она отвечает. Нажмите ещё раз, чтобы продолжить, — «Смотреть мой экран» и «Проверять, как я» не изменятся.
+Thinking sets how hard the brain she's on thinks: Default, Off, Low, Medium or High. Default keeps her usual setting. Each model remembers its own pick, and a level that model can't take is greyed out with the reason. It's for cloud keys and Kimi through Provider, not her local brains, your plans or Capri codes. It's under Advanced Settings.	«Размышление» задаёт, насколько усердно думает текущий мозг: по умолчанию, выкл, низкое, среднее или высокое. «По умолчанию» оставляет её обычную настройку. Каждая модель помнит свой выбор, а недоступный ей уровень серый, с пояснением. Это для облачных ключей и Kimi через «Провайдер», а не для локальных мозгов, ваших подписок или кодов Капри. Находится в расширенных настройках.
+Three start-up animations: Hijack, Shatter and Wake. She shuffles them each time she starts, or you pick one.	Три анимации запуска: Hijack, Shatter и Wake. Она чередует их при каждом запуске, или вы выбираете одну.
+Three start-up animations: Hijack, Shatter and Wake.	Три анимации запуска: Hijack, Shatter и Wake.
+Typing sound turns the soft typing noise during her text replies on or off. Sounds in the same section controls the sound effects level.	«Звук печати» включает или выключает тихий звук клавиатуры во время её текстовых ответов. «Звуки» в том же разделе управляют уровнем звуковых эффектов.
+Update mods, beside the search on her mods page, goes online to her mods directory and looks for newer copies of the mods you have. It says which have updates and turns into Update and a number; press it again to get them. Each mod stays on or off the way it was, and a code mod still asks before it runs.	«Обновить моды» рядом с поиском на странице модов заходит в каталог модов и ищет новые версии ваших модов. Показывает, для каких есть обновления, и превращается в «Обновить» с числом; нажмите ещё раз, чтобы скачать. Каждый мод остаётся включённым или выключенным, как был, а код-мод всё равно спросит перед запуском.
+Use Windows speech	Использовать распознавание Windows
+Use her cursor lets YouTube searches and Spotify's volume slider use her visible pointer when a brain and the mouse permission are available. Spotify music uses play_music directly with either setting. Off uses the quick tools instead; it does not turn off explicit mouse and keyboard jobs.	«Её курсор» позволяет поиску на YouTube и ползунку громкости Spotify использовать её видимый указатель, когда есть мозг и разрешение на мышь. Музыка Spotify при любой настройке запускается напрямую через play_music. Если выключить, используются быстрые инструменты; явные задачи с мышью и клавиатурой это не отключает.
+VOICE offers OFF for text only, PREBUILT LOCAL for free voices on this PC, CUSTOM LOCAL for your own model, and CLOUD VOICE for Fish Audio, ElevenLabs or OpenAI. Under PREBUILT LOCAL, press Get free voice if needed and use Free voice: Her own to pick a style; CUSTOM LOCAL's Set up opens its model panel.	«Голос»: ВЫКЛ — только текст, ГОТОВЫЙ ЛОКАЛЬНЫЙ — бесплатные голоса на этом ПК, СВОЙ ЛОКАЛЬНЫЙ — ваша модель, ОБЛАЧНЫЙ ГОЛОС — Fish Audio, ElevenLabs или OpenAI. В ГОТОВОМ ЛОКАЛЬНОМ при необходимости нажмите «Получить бесплатный голос» и выберите стиль в «бесплатный голос: её собственный»; «Настроить» в СВОЁМ ЛОКАЛЬНОМ открывает панель модели.
+VOICE's ElevenLabs key box takes a voice API key. Connect checks it, loads your voices and saves it encrypted on this PC. With a saved key and an empty box, Forget stops the voice link and removes the saved key. It does not change your brain key.	Поле ключа ElevenLabs в разделе «Голос» принимает голосовой API-ключ. «Подключить» проверяет его, загружает ваши голоса и сохраняет ключ в зашифрованном виде на этом ПК. Если ключ сохранён, а поле пустое, «Забыть» отключает голос и удаляет ключ. Ключ мозга не меняется.
+VOICE's ElevenLabs model menu lists the speech models returned for your key. Pick one or choose Default model. She saves that choice for future ElevenLabs speech; this is separate from her BRAIN model.	Меню моделей ElevenLabs в разделе «Голос» показывает модели речи, доступные по вашему ключу. Выберите одну или «Модель по умолчанию». Выбор сохраняется для будущей речи ElevenLabs; это отдельно от модели мозга.
+Verbosity is on by default and shows each tool the coding assistant runs. Turn it off and Code/Husk Mode stops showing tools, failed tools and compacting. She still tells you when a job starts, when it finishes, when it needs your OK or asks a question, and when it crashes.	«Подробность» по умолчанию включена и показывает каждый инструмент, который запускает помощник по коду. Если выключить, «Режим кода / Husk» перестаёт показывать инструменты, ошибки инструментов и сжатие. Она всё равно сообщит, когда задача началась, закончилась, ждёт вашего согласия или задаёт вопрос, и когда упала.
+Video bitrate chooses Auto or an H.264 average target of 2, 4, 8, 12 or 20 Mbps for future saves. Higher values make larger files. Auto uses the picture size, up to 12 Mbps; bitrate is not a guaranteed file-size or peak limit.	«Битрейт видео»: авто или средний битрейт H.264 — 2, 4, 8, 12 или 20 Мбит/с для будущих сохранений. Чем выше, тем больше файлы. Авто подбирает по размеру картинки, до 12 Мбит/с; битрейт не гарантирует размер файла или пиковый предел.
+Volume changes how loud her voice plays, from Mute to 150%. It changes Capri's voice, not the volume of other apps. With a cloud brain, talk louder or quieter works too.	«Громкость» меняет громкость её голоса — от беззвучного до 150%. Меняется голос Капри, а не громкость других приложений. С облачным мозгом работает и просьба говорить громче или тише.
+Wander sets Off, Rarely, Sometimes, Often or Restless, and a new install starts on Rarely; right-click > Move > Wander around also toggles it, and with a cloud brain so does stop wandering or wander more. She wanders while idle and you're active at the PC, and stays put in a spot chosen with Sit here until you choose Stand up.	«Гулять по экрану»: выкл, редко, иногда, часто или непоседа; после установки стоит «редко». Правый клик > «Движение» > «Бродить» тоже переключает это, а с облачным мозгом — и просьбы перестать гулять или гулять больше. Она гуляет, когда свободна, а вы за ПК, и остаётся на месте, выбранном через «Сесть здесь», пока вы не выберете «Встать».
+Watch my screen enables occasional comments, with Every setting the time between glances. Games have their own Comments setting under GAMES, which stays as it is when this is off. Comments off and Gaming Mode off keep her quiet in games; with Events only and Watch my screen off, she waits for game events.	«Смотреть мой экран» включает редкие комментарии, а «Каждые» задаёт время между взглядами. У игр своя настройка «Комментарии» в разделе ИГРЫ, она не меняется, когда эта выключена. Выключенные «Комментарии» и «Игровой режим» — и она молчит в играх; при «только события» и выключенном «Смотреть мой экран» она ждёт игровых событий.
+While it's on, she keeps a list on your PC of what her ears heard and whether it counted as talking to her. Handy when she isn't answering to her name. Removing the mod deletes the list.	Пока мод включён, она ведёт на вашем ПК список того, что слышали её уши и засчитано ли это как обращение к ней. Удобно, когда она не отзывается на имя. При удалении мода список удаляется.
+MK001 Dice Roller	MK001 Бросок кубиков
+Aurora Borealis	Северное сияние
+Auto Game Hologram	Авто-голограмма в играх
+BTD6 strategy	Стратегия BTD6
+Business Suit	Деловой костюм
+Capri Bezel LED	Подсветка рамки Капри
+Capri Close to Tray	Капри: сворачивание в трей
+Capri Night City	Капри: Найт-Сити
+Cat Ears	Кошачьи ушки
+Cherry Blossom	Вишнёвый цвет
+Chess strategy	Шахматная стратегия
+Colors: Bubblegum	Цвета: Жвачка
+Colors: Cyber Cyan	Цвета: Кибер-циан
+Colors: Royal	Цвета: Королевский
+Colors: Toxic	Цвета: Токсичный
+CRT Terminal	ЭЛТ-терминал
+Custom Names	Свои имена
+Deep Sea	Глубокое море
+Desktop Weather	Погода на рабочем столе
+Dice & Decider	Кубики и решалка
+Ember	Угли
+Fire: Blaze	Огонь: Пламя
+Fire: Bluefire	Огонь: Синее пламя
+Fire: Witchfire	Огонь: Ведьмин огонь
+Galaxy	Галактика
+Galaxy Hair: Aurora	Галактические волосы: Сияние
+Galaxy Hair: Ember	Галактические волосы: Угли
+Galaxy Hair: Nebula	Галактические волосы: Туманность
+Hair Down	Распущенные волосы
+Halo	Нимб
+Hearing Log	Журнал слуха
+Hello Code	Привет, код
+Holocall	Голозвонок
+Hologram Speech Glass	Голографическое стекло речи
+Kintsugi Porcelain	Фарфор кинцуги
+Kitchen Sponge	Кухонная губка
+Kyoto Rain	Дождь в Киото
+Lava Lamp	Лава-лампа
+Maid Suit	Костюм горничной
+Medal Clip	Medal: клипы
+Emoji Pack : Activities 1	Набор эмодзи : Занятия 1
+Emoji Pack : Animals 1	Набор эмодзи : Животные 1
+Emoji Pack : Component 1	Набор эмодзи : Компоненты 1
+Emoji Pack : Smileys & Emotion	Набор эмодзи : Смайлы и эмоции
+Emoji Pack : Flags 1	Набор эмодзи : Флаги 1
+Emoji Pack : Food & Drink 1	Набор эмодзи : Еда и напитки 1
+Emoji Pack : Objects 1	Набор эмодзи : Предметы 1
+Emoji Pack : People & Body 1	Набор эмодзи : Люди и тело 1
+Emoji Pack : People & Body 2	Набор эмодзи : Люди и тело 2
+Emoji Pack : People & Body 3	Набор эмодзи : Люди и тело 3
+Emoji Pack : People & Body 4	Набор эмодзи : Люди и тело 4
+Emoji Pack : People & Body 5	Набор эмодзи : Люди и тело 5
+Emoji Pack : People & Body 6	Набор эмодзи : Люди и тело 6
+Emoji Pack : People & Body 7	Набор эмодзи : Люди и тело 7
+Emoji Pack : People & Body 8	Набор эмодзи : Люди и тело 8
+Emoji Pack : Symbols 1	Набор эмодзи : Символы 1
+Emoji Pack : Travel & Places 1	Набор эмодзи : Путешествия и места 1
+Mute Button	Кнопка «Без звука»
+Neon Sign	Неоновая вывеска
+Nicknames	Прозвища
+Nova - Angel	Нова — Ангел
+Prism Overdrive	Призма на максимум
+Rei Plugsuit	Плагсьют Рей
+Sakura	Сакура
+Sandevistan for Capri	Сандевистан для Капри
+Santa Hat: Black	Шапка Санты: чёрная
+Santa Hat: Crimson	Шапка Санты: малиновая
+Sharper Ears	Острый слух
+Sleep Timer	Таймер сна
+Stained Glass	Витраж
+Startup Intros	Заставки при запуске
+Study Buddy	Напарник по учёбе
+Tell Claude	Скажи Claude
+Touch Grass	Потрогай траву
+Voice Trivia	Голосовая викторина
+Wardrobe	Гардероб
+Y2K Chrome	Хром Y2K
+Chess	Шахматы
+SKILL	НАВЫК
+SKIN	СКИН
+SETTINGS	НАСТРОЙКИ
+Answers to words that sound like her names, not only exact spellings.	Отзывается на слова, похожие на её имена, а не только на точное написание.
+While on, keeps a local list of what her ears heard and if it counted. Removing it deletes the list.	Пока включён, ведёт локальный список того, что слышали её уши и засчитано ли это. При удалении мода список удаляется.
+Tower picks and a round-by-round plan for Bloons TD 6, from rounds 1 to 80. For Bloons TD 6.	Выбор башен и план по раундам для Bloons TD 6, с 1-го по 80-й раунд. Для Bloons TD 6.
+SKILL. by Lachy. Tower picks and a round-by-round plan for Bloons TD 6, from rounds 1 to 80. For Bloons TD 6.	НАВЫК. от Lachy. Выбор башен и план по раундам для Bloons TD 6, с 1-го по 80-й раунд. Для Bloons TD 6.
+by Avery. Answers to words that sound like her names, not only exact spellings.	от Avery. Отзывается на слова, похожие на её имена, а не только на точное написание.
+by Avery. While on, keeps a local list of what her ears heard and if it counted. Removing it deletes the list.	от Avery. Пока включён, ведёт локальный список того, что слышали её уши и засчитано ли это. При удалении мода список удаляется.
+";
+}
+
