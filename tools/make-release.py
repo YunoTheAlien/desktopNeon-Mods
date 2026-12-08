@@ -16,6 +16,9 @@ import sys
 
 # Ours by folder, never by a mod's own author line, which anyone sending one in can write.
 OURS = {'block-placer', 'capri-screensaver', 'capri-tamagotchi', 'grammar', 'mapmaker', 'neoni', 'screensaver', 'tamagotchi'}
+# Others' mods DesktopNeon's makers checked and a new install lays as starters: signed too, so they go in without asking,
+# as they did when DesktopNeon carried them.
+CHECKED = {'startup-intros'}
 
 
 def main(argv):
@@ -44,7 +47,7 @@ def main(argv):
         json.dump({'format': 1, 'mods': index['mods']}, f, separators=(',', ':'), ensure_ascii=False)
     trusted = []
     for row in index['mods']:
-        if row.get('folder') not in OURS: continue
+        if row.get('folder') not in OURS | CHECKED: continue
         body = open(os.path.join('mods', row['folder'], row['file']), 'rb').read().replace(b'\r\n', b'\n')
         trusted.append(os.path.splitext(row['file'])[0] + ' ' + hashlib.sha256(body).hexdigest())
     listed = os.path.join(out, 'mods-trusted.txt')

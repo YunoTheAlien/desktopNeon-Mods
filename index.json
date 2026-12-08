@@ -530,6 +530,14 @@
       "about": "A cathedral window: sapphire and violet glass hair, ruby and amber body, emerald panels, all leaded into panes, a painted glass face, and a sunbeam sweeping through with glints on the lead."
     },
     {
+      "folder": "startup-intros",
+      "file": "startup-intros.capri-code",
+      "name": "Startup Intros",
+      "kind": "code",
+      "author": "Avery",
+      "about": "Three start-up animations: Hijack, Shatter and Wake."
+    },
+    {
       "folder": "study-buddy",
       "file": "study-buddy.capri-code",
       "name": "Study Buddy",
