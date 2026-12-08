@@ -15,7 +15,7 @@ import subprocess
 import sys
 
 # Ours by folder, never by a mod's own author line, which anyone sending one in can write.
-OURS = {'capri-screensaver', 'capri-tamagotchi', 'neoni', 'screensaver', 'tamagotchi'}
+OURS = {'block-placer', 'capri-screensaver', 'capri-tamagotchi', 'grammar', 'mapmaker', 'neoni', 'screensaver', 'tamagotchi'}
 
 
 def main(argv):

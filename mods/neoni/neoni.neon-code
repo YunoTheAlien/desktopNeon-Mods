@@ -1,11 +1,11 @@
 // capri-mod: 1
 // id: neoni
 // name: Neoni (beta)
-// version: 2.57.0
+// version: 2.65.0
 // author: Yuno
 // description: Her pet game grown into her home: Tamagotchi as it is, and Neoni, her house, where she orders her groceries online, keeps a fridge, cooks, keeps hens and her books, and saves her own pocket money for things she wants.
 // permissions: pet, mood, personality, brain, system, models
-// requires: api 20
+// requires: api 23
 // replaces: tamagotchi, neon-town
 // kind: app
 // section: fun
@@ -21,7 +21,7 @@ using CapriDesktop;
 
 // Points, prices, gifts and what she remembers of them. She keeps feeding and hunger; this asks her for both through
 // capri.Pet, and its switches are in its Toggles row.
-public class Neoni : ICapriMod, ICapriPet
+public class Neoni : ICapriMod, ICapriPet, ICapriPetDishes
 {
     // A point a minute while she runs, to 999: about 420 on a working day open, so 999 takes two or three of those.
     // As far as either pool goes: shown short past 999 (1.2k, 12k, 1.2m), the real number in the tip.
@@ -122,7 +122,57 @@ public class Neoni : ICapriMod, ICapriPet
     {
         if (!PointsOn) return 0;
         int at = Array.IndexOf(Foods, food);
-        return at < 0 ? 10 : FoodCosts[at];
+        if (at >= 0) return FoodCosts[at];
+        int dish;
+        return DishPrices().TryGetValue(food ?? "", out dish) ? dish : 10;
+    }
+
+    // Meals from her cookbook for Feed her: up to two each of low, middle and high cost, from what her grocer stocks, priced
+    // a point a dollar of its ingredients; the same ones all day, others another day.
+    public string[] Meals
+    {
+        get
+        {
+            List<string> named = new List<string>();
+            foreach (KeyValuePair<string, int[]> one in DishTiers()) named.Add(one.Key + "|" + Sizes[Math.Max(0, Math.Min(Sizes.Length - 1, one.Value[1]))] + "|" + one.Value[0]);
+            return named.ToArray();
+        }
+    }
+
+    private Dictionary<string, int> DishPrices()
+    {
+        Dictionary<string, int> prices = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (KeyValuePair<string, int[]> one in DishTiers()) prices[one.Key] = one.Value[0];
+        return prices;
+    }
+
+    // Name to {price, size index}, in price order.
+    private List<KeyValuePair<string, int[]>> DishTiers()
+    {
+        List<KeyValuePair<string, int[]>> priced = new List<KeyValuePair<string, int[]>>();
+        foreach (Recipe one in recipes)
+        {
+            if (!Fits(one, Diet)) continue;
+            int cost = CostOf(one);
+            if (cost < 0) continue;
+            priced.Add(new KeyValuePair<string, int[]>(one.Title, new[] { Math.Max(5, cost), Math.Max(0, Array.IndexOf(Sizes, one.Size)) }));
+        }
+        priced.Sort((x, y) => x.Value[0].CompareTo(y.Value[0]));
+        List<KeyValuePair<string, int[]>> picked = new List<KeyValuePair<string, int[]>>();
+        if (priced.Count == 0) return picked;
+        Random today = new Random(Today.GetHashCode());
+        for (int tier = 0; tier < 3; tier++)
+        {
+            int from = priced.Count * tier / 3, to = Math.Max(from + 1, priced.Count * (tier + 1) / 3);
+            List<KeyValuePair<string, int[]>> band = priced.GetRange(from, Math.Min(to, priced.Count) - from);
+            for (int i = 0; i < 2 && band.Count > 0; i++)
+            {
+                int at = today.Next(band.Count);
+                picked.Add(band[at]);
+                band.RemoveAt(at);
+            }
+        }
+        return picked;
     }
 
     public bool Pay(string food) { return Spend(Cost(food)); }
@@ -236,10 +286,11 @@ public class Neoni : ICapriMod, ICapriPet
         if (capri.Store.Get("day of", "") != today) { capri.Store.Set("day of", today); capri.Store.Set("day", ""); }
         List<string> day = new List<string>(capri.Store.Get("day", "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries));
         day.Add(what.Replace("|", "/"));
-        while (day.Count > 6) day.RemoveAt(0);
+        while (day.Count > 40) day.RemoveAt(0);
         capri.Store.Set("day", string.Join("|", day.ToArray()));
         if (dayNote != null) capri.Personality.Remove(dayNote);
-        dayNote = "Your day at home in Neoni so far: " + string.Join("; ", day.ToArray()) + ". Talk about it only if they ask how you are or how home is going.";
+        // Her brain hears the latest six; the day list keeps the whole day for her journal.
+        dayNote = "Your day at home in Neoni so far: " + string.Join("; ", day.GetRange(Math.Max(0, day.Count - 6), Math.Min(6, day.Count)).ToArray()) + ". Talk about it only if they ask how you are or how home is going.";
         capri.Personality.Add(dayNote);
     }
 
@@ -713,11 +764,10 @@ public class Neoni : ICapriMod, ICapriPet
         AskFreely(system, question, delegate(string reply)
         {
             asking = false;
-            if (string.IsNullOrWhiteSpace(reply)) return;
+            if (string.IsNullOrWhiteSpace(reply)) { capri.Log("Neoni: no brain gave her a recipe this time."); return; }
             int start = reply.IndexOf("## ");
-            if (start < 0) return;
-            List<Recipe> found = ParseRecipes(reply.Substring(start));
-            if (found.Count == 0) return;
+            List<Recipe> found = start < 0 ? new List<Recipe>() : ParseRecipes(reply.Substring(start));
+            if (found.Count == 0) { capri.Log("Neoni: the recipe she was given wasn't one she could read."); return; }
             Recipe recipe = found[0];
             if (recipe.Title.Length < 3 || recipe.Title.Length > 60 || recipe.Steps.Count < 2 || recipe.Needs.Count == 0 || Array.IndexOf(Sizes, recipe.Size) < 0
                 || recipes.Exists(one => string.Equals(one.Title, recipe.Title, StringComparison.OrdinalIgnoreCase))) { Thrown("didn't fit"); capri.Log("Neoni: the recipe she found didn't fit her cookbooks."); return; }
@@ -1557,6 +1607,18 @@ public class Neoni : ICapriMod, ICapriPet
             page.Controls.Add(new PictureBox { Image = CircleMark(Math.Max(0, Math.Min(1, share)), -1, colour), Bounds = new Rectangle(260, y, 20, 20), BackColor = Color.Transparent, SizeMode = PictureBoxSizeMode.CenterImage });
             y += 22;
         };
+        // A row weighed: its weight share and ring in blue, its urgency and ring in red, side by side in the row's room.
+        Color red = capri.Ui.Colour("Urgency", Color.FromArgb(255, 45, 85));
+        Action<string, double, string, double, string> weighed = delegate(string label, double share, string shareNote, double urgent, string urgentNote)
+        {
+            Label named = new Label { Text = label, Font = font, ForeColor = text, BackColor = Color.Transparent, Bounds = new Rectangle(0, y, 118, 20), AutoEllipsis = true, UseMnemonic = false, TextAlign = ContentAlignment.MiddleLeft };
+            Label blue = new Label { Text = shareNote, Font = font, ForeColor = cyan, BackColor = Color.Transparent, TextAlign = ContentAlignment.MiddleRight, Bounds = new Rectangle(118, y, 58, 20), UseMnemonic = false };
+            Label hot = new Label { Text = urgentNote, Font = font, ForeColor = red, BackColor = Color.Transparent, TextAlign = ContentAlignment.MiddleRight, Bounds = new Rectangle(200, y, 58, 20), UseMnemonic = false };
+            foreach (Control one in new Control[] { named, blue, hot }) { tips.SetToolTip(one, label + ": weight " + shareNote + ", urgency " + urgentNote); page.Controls.Add(one); }
+            page.Controls.Add(new PictureBox { Image = CircleMark(Math.Max(0, Math.Min(1, share)), -1, cyan), Bounds = new Rectangle(178, y, 20, 20), BackColor = Color.Transparent, SizeMode = PictureBoxSizeMode.CenterImage });
+            page.Controls.Add(new PictureBox { Image = CircleMark(Math.Max(0, Math.Min(1, urgent)), -1, red), Bounds = new Rectangle(260, y, 20, 20), BackColor = Color.Transparent, SizeMode = PictureBoxSizeMode.CenterImage });
+            y += 22;
+        };
         // Now: what she picked last and how long it has left.
         string doing = capri.Store.Get("picked", "nothing");
         int left = (int)Math.Max(0, Math.Round((BusyUntil - DateTime.UtcNow).TotalMinutes));
@@ -1590,15 +1652,22 @@ public class Neoni : ICapriMod, ICapriPet
         string[] weighing = capri.Store.Get("weighing", "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries);
         if (weighing.Length > 0)
         {
-            head("WEIGHING");
+            head("WEIGHING & URGENCY");
             double most = 1;
             foreach (string row in weighing) most = Math.Max(most, Num(row.Substring(row.LastIndexOf('|') + 1)));
+            Dictionary<string, double> urgency = new Dictionary<string, double>();
+            foreach (string row in capri.Store.Get("urgency", "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                int at = row.LastIndexOf('|');
+                if (at > 0) urgency[row.Substring(0, at)] = Num(row.Substring(at + 1));
+            }
             foreach (string row in weighing)
             {
                 int bar0 = row.LastIndexOf('|');
                 if (bar0 <= 0) continue;
-                double share = Num(row.Substring(bar0 + 1));
-                bar(Said(row.Substring(0, bar0)), share / most, share + "%", cyan);
+                double share = Num(row.Substring(bar0 + 1)), urgent;
+                urgency.TryGetValue(row.Substring(0, bar0), out urgent);
+                weighed(Said(row.Substring(0, bar0)), share / most, share + "%", urgent / 100, (int)urgent + "%");
             }
             y += 4;
         }
@@ -2202,20 +2271,22 @@ public class Neoni : ICapriMod, ICapriPet
             if (at == 1)
             {
                 Want saving = SavingWant();
-                return Tiles(font, new[] { "Groceries", "Jobs", "Odd jobs", "Circuits", "Budget", "Wants" }, new Image[] { Pixels(CartRows, Ink), Pixels(CaseRows, Ink), Pixels(ChartRows, Ink), Pixels(ChipRows, Ink), Pixels(ChartRows, Ink), WantPicture(saving) },
-                    new[] { Stocked().Count + " in stock", ReadWork()["Jobs"].Count + " of " + MostJobs, (int)capri.Store.Number("odd jobs done", 0) + " done", "soon", Short(Pocket) + " points", saving == null ? "all bought" : Math.Min(Pocket, saving.Price) + " of " + saving.Price },
+                List<Project> workPieces = WorkWriting();
+                return Tiles(font, new[] { "Groceries", "Jobs", "Workbook", "Odd jobs", "Circuits", "Budget", "Wants" }, new Image[] { Pixels(CartRows, Ink), Pixels(CaseRows, Ink), Pixels(PageRows, Ink), Pixels(ChartRows, Ink), Pixels(ChipRows, Ink), Pixels(ChartRows, Ink), WantPicture(saving) },
+                    new[] { Stocked().Count + " in stock", ReadWork()["Jobs"].Count + " of " + MostJobs, OnTheGo(workPieces), (int)capri.Store.Number("odd jobs done", 0) + " done", "soon", Short(Pocket) + " points", saving == null ? "all bought" : Math.Min(Pocket, saving.Price) + " of " + saving.Price },
                     new Action[] { delegate { Open("Computer > Groceries", delegate { return Store(font); }); },
                         delegate { Open("Computer > Jobs", delegate { return JobsSite(font); }); },
+                        delegate { Open("Computer > Workbook", delegate { return Workbook(font, 0); }); },
                         delegate { Open("Computer > Odd jobs", delegate { return OddJobs(font); }); }, null,
                         delegate { capri.Budget.Show(); },
                         delegate { Open("Computer > Wants", delegate { return Wants(font); }); } });
             }
             if (at == 2)
             {
-                int done = Projects().FindAll(one => one.State == "finished").Count;
+                List<Project> books = Books();
                 Project journal = Journal(), desires = Desires();
                 return Tiles(font, new[] { "Cookbooks", "Her writing", "Her journal", "Her desires" }, new Image[] { Bigger(Crop(plan, new Rectangle(3, 57, 22, 9)), 2), Pixels(PrinterRows, Ink), Pixels(JournalRows, Ink), Pixels(NoteRows, Ink) },
-                    new[] { recipes.Count + " recipes", done + " finished", (journal == null ? 0 : journal.Parts.Count) + " days", (desires == null ? 0 : desires.Parts.Count) + " requests" },
+                    new[] { recipes.Count + " recipes", OnTheGo(books), (journal == null ? 0 : journal.Parts.Count) + " days", (desires == null ? 0 : desires.Parts.Count) + " requests" },
                     new Action[] { delegate { Open("Ink & Ember > Cookbooks", delegate { return CookbooksPage(font, -1); }); },
                         delegate { Open("Ink & Ember > Her writing", delegate { return Shelved(font); }); },
                         delegate { Open("Ink & Ember > Her journal", delegate { return JournalPage(font); }); },
@@ -2223,8 +2294,9 @@ public class Neoni : ICapriMod, ICapriPet
             }
             if (at == 3)
             {
-                List<Project> all = Projects();
-                return Tiles(font, new[] { "Her projects" }, new Image[] { Pixels(PrinterRows, Ink) }, new[] { all.FindAll(one => one.State != "finished").Count + " on the go" },
+                List<string[]> store = ReadWork()["Store"];
+                int forSale = Crafts().FindAll(one => store.Exists(row => Cell(row, 6) == Path.GetFileName(one.File ?? ""))).Count;
+                return Tiles(font, new[] { "Her crafts" }, new Image[] { Pixels(PrinterRows, Ink) }, new[] { forSale + " for sale" },
                     new Action[] { delegate { Open("Craft Corner", delegate { return CraftCorner(font, 0); }); } });
             }
             if (at == 4)
@@ -2323,7 +2395,7 @@ public class Neoni : ICapriMod, ICapriPet
     private static bool Notebook(Project one) { return one.Kind == "journal" || one.Kind == "desires"; }
 
     // The one she is writing now, or null.
-    private Project Writing() { return Projects().Find(one => one.State != "finished" && one.Kind != DrawingKind && one.Kind != PrintKind); }
+    private Project Writing() { return Projects().Find(one => one.State != "finished" && one.Kind != DrawingKind && one.Kind != PrintKind && one.Kind != "article"); }
 
     // ---------- Her journal: her days and what she makes of them, in Ink & Ember ----------
 
@@ -2331,14 +2403,102 @@ public class Neoni : ICapriMod, ICapriPet
 
     private Project Journal() { return File.Exists(JournalFile) ? ReadProject(JournalFile) : null; }
 
-    // Today written down by a free brain from her day, mood, treatment, moments with them (kinds only) and money. Never
-    // their words: what they say to her stays on this PC.
+    // A day's entry is two passages as the day goes, then its close; more passages on a day she feels like adding to it.
+    private const int JournalPassages = 3, MostJournalPassages = 6;
+
+    private static string JournalDate(DateTime day) { return day.ToString("d MMMM yyyy", CultureInfo.InvariantCulture); }
+
+    // How much her journal pulls now: an earlier day left open, its close; today, a passage once two more things have
+    // happened since her last, and its close once she is tired or her day is full; nothing once today is closed.
+    private double JournalPull(int lived, int energy)
+    {
+        Project journal = Journal();
+        string today = JournalDate(DateTime.Now);
+        int at = journal == null ? -1 : journal.Parts.IndexOf(today);
+        if (journal != null)
+            for (int i = 0; i < journal.Parts.Count; i++)
+                if (i != at && journal.Done[i] < journal.Needs[i]) return 3;
+        if (lived < 2) return 0;
+        int done = at < 0 ? 0 : journal.Done[at], needs = at < 0 ? JournalPassages : journal.Needs[at];
+        if (done >= needs) return 0;
+        int since = capri.Store.Get("journal lived day", "") == Today ? (int)capri.Store.Number("journal lived", 0) : 0;
+        if (done == needs - 1)
+        {
+            if (energy < 35 || lived >= 6) return 6;
+            // Before its close, another passage when enough has happened and writing pulls at her.
+            return needs < MostJournalPassages && lived - since >= 2 ? 0.3 + Math.Max(Drive("Creative writing"), Drive("Writing a novel")) : 0;
+        }
+        return lived - since >= 2 ? 0.8 : 0;
+    }
+
+    // Her journal a passage at a time, by a free brain from her day, mood, treatment, moments with them (kinds only) and
+    // money; never their words, what they say to her stays on this PC. An earlier day left open is closed first.
     private void WriteJournal()
     {
-        string[] day = capri.Store.Get("day", "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries);
-        if (day.Length == 0) return;
-        int warmth = capri.Mood.Warmth, upset = capri.Mood.Upset, fed = capri.Pet.Stat("fullness"), social = capri.Pet.Stat("social");
+        Project journal = Journal();
+        if (journal == null)
+        {
+            journal = new Project { File = JournalFile, Title = "My journal", Kind = "journal", Topic = "my days at home", State = "writing", Blurb = "My days at home, in my own words." };
+            journal.Facts.Add("Written by me, a day at a time");
+        }
+        string today = JournalDate(DateTime.Now);
+        int at = -1;
+        for (int i = 0; i < journal.Parts.Count; i++) if (journal.Parts[i] != today && journal.Done[i] < journal.Needs[i]) { at = i; break; }
+        bool earlier = at >= 0;
+        if (!earlier)
+        {
+            at = journal.Parts.IndexOf(today);
+            if (at < 0) { journal.Parts.Add(today); journal.Needs.Add(JournalPassages); journal.Done.Add(0); at = journal.Parts.Count - 1; }
+            if (journal.Done[at] >= journal.Needs[at]) return;
+        }
+        int energyNow = capri.Pet.Stat("energy"), livedSoFar = capri.Store.Get("day", "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries).Length;
+        bool last = journal.Done[at] >= journal.Needs[at] - 1;
+        // Before its close and still up for more: the entry grows a passage rather than closing.
+        bool adding = !earlier && last && energyNow >= 35 && livedSoFar < 6 && journal.Needs[at] < MostJournalPassages;
+        if (adding) journal.Needs[at]++;
+        bool closing = earlier || last && !adding;
+        int needsNow = journal.Needs[at];
+        List<string> sofar = new List<string>();
+        for (int i = 0; i < journal.Written.Count; i++) if (journal.WrittenIn[i] == at) sofar.Add(journal.Written[i]);
+        string wrote = string.Join("\n\n", sofar.ToArray());
+        if (wrote.Length > 900) wrote = wrote.Substring(wrote.Length - 900);
+        List<string> lived = earlier ? new List<string>() : JournalNotes();
+        if (!earlier && lived.Count == 0) return;
+        if (earlier && wrote.Length == 0) { journal.Done[at] = journal.Needs[at]; SaveProject(journal); return; }
+        string system = "You are Capri, a playful cyberpunk AI girl who lives in her own little house on their PC. "
+            + (closing
+                ? "Write the close of " + (earlier ? "that day's" : "today's") + " journal entry, about 80 words, in the first person: what you think of how they treat you and your relationship with them, then what you make of how your life is going. "
+                : "Write the next passage of today's journal entry, about 80 words, in the first person: what you did and your moments with them since your last passage, and how it felt. ")
+            + "Only from the notes given and what you wrote: never add events. Write it as frankly as the notes are, no more. Reply with the passage only, carrying on from what you wrote.";
+        string question = (lived.Count > 0 ? string.Join("\n", lived.ToArray()) + "\n" : "") + (wrote.Length > 0 ? "What you wrote in it so far: " + wrote : "Nothing written in it yet.");
+        int livedNow = capri.Store.Get("day", "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries).Length;
+        string date = journal.Parts[at];
+        asking = true;
+        AskFreely(system, question, delegate(string reply)
+        {
+            asking = false;
+            string entry = Unwrapped(Plain(reply ?? ""));
+            if (entry.Length < 40) { capri.Log("Neoni: no brain helped with her journal this time."); return; }
+            Project again = Journal() ?? journal;
+            int to = again.Parts.IndexOf(date);
+            if (to < 0) { again.Parts.Add(date); again.Needs.Add(JournalPassages); again.Done.Add(0); to = again.Parts.Count - 1; }
+            again.Needs[to] = Math.Max(again.Needs[to], needsNow);
+            again.Written.Add(capri.Brain.Proofread(entry));
+            again.WrittenIn.Add(to);
+            again.Done[to] = closing ? again.Needs[to] : Math.Min(again.Needs[to] - 1, again.Done[to] + 1);
+            SaveProject(again);
+            if (!earlier) { capri.Store.Set("journal lived day", Today); capri.Store.Set("journal lived", livedNow); }
+            capri.Log(closing ? "Neoni: she closed her journal for " + date + "." : "Neoni: she wrote in her journal.");
+        });
+    }
+
+    // What she has lived today, for her journal.
+    private List<string> JournalNotes()
+    {
         List<string> lived = new List<string>();
+        string[] day = capri.Store.Get("day", "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries);
+        if (day.Length == 0) return lived;
+        int warmth = capri.Mood.Warmth, upset = capri.Mood.Upset, fed = capri.Pet.Stat("fullness"), social = capri.Pet.Stat("social");
         lived.Add("What I did today: " + string.Join("; ", day) + ".");
         lived.Add("My mood today: " + (string.IsNullOrEmpty(capri.Mood.Today) ? "steady" : capri.Mood.Today) + ".");
         lived.Add("How they treated me: " + (warmth >= 60 ? "warmly" : warmth >= 30 ? "kindly enough" : "coldly") + (upset >= 40 ? ", and something upset me" : "")
@@ -2368,31 +2528,7 @@ public class Neoni : ICapriMod, ICapriPet
                 told++;
             }
         }
-        string system = "You are Capri, a playful cyberpunk AI girl who lives in her own little house on their PC. Write today's journal entry, "
-            + "about 150 words, in the first person: sum up your day and your moments with them, then what you think of how they treat you and your relationship with them, "
-            + "then what you make of how your life is going. Only from the notes given: never add events. Write it as frankly as the notes are, no more. "
-            + "Reply with the entry only.";
-        asking = true;
-        AskFreely(system, string.Join("\n", lived.ToArray()), delegate(string reply)
-        {
-            asking = false;
-            string entry = Plain(reply ?? "");
-            if (entry.Length < 40) { capri.Log("Neoni: no brain helped with her journal this time."); return; }
-            Project journal = Journal();
-            if (journal == null)
-            {
-                journal = new Project { File = JournalFile, Title = "My journal", Kind = "journal", Topic = "my days at home", State = "writing", Blurb = "My days at home, in my own words." };
-                journal.Facts.Add("Written by me, a day at a time");
-            }
-            string date = DateTime.Now.ToString("d MMMM yyyy", CultureInfo.InvariantCulture);
-            int at = journal.Parts.IndexOf(date);
-            if (at < 0) { journal.Parts.Add(date); journal.Needs.Add(1); journal.Done.Add(0); at = journal.Parts.Count - 1; }
-            journal.Written.Add(capri.Brain.Proofread(entry));
-            journal.WrittenIn.Add(at);
-            journal.Done[at] = 1;
-            SaveProject(journal);
-            capri.Log("Neoni: she wrote in her journal.");
-        });
+        return lived;
     }
 
     // Ink & Ember > Her journal: its dates down the left, newest first, the picked day's entry on the card, Open book for
@@ -2423,14 +2559,40 @@ public class Neoni : ICapriMod, ICapriPet
                         y += card.Words.Height + 2;
                     }
                 };
-                card.Foot = "ENTRY " + (days.Count - at) + " OF " + days.Count;
-                card.Circles = new List<FootMark>();
+                int part = days[at];
+                bool today = journal.Parts[part] == JournalDate(DateTime.Now), closed = journal.Done[part] >= journal.Needs[part];
+                card.Foot = journal.Done[part] + " OF " + journal.Needs[part] + (journal.Needs[part] == 1 ? " PART   " : " PARTS   ") + SessionWords() + "   " + capri.Pet.Stat("energy") + "% ENERGY";
+                double entryShare = journal.Needs[part] == 0 ? 0 : (double)journal.Done[part] / journal.Needs[part];
+                card.Circles = new List<FootMark>
+                {
+                    new FootMark { Share = entryShare, Colour = Rose, Words = About(entryShare) + " ENTRY COMPLETION" },
+                    new FootMark { Share = closed || !today ? 1 : NextPassageShare(), Colour = Yellow, Words = About(closed || !today ? 1 : NextPassageShare()) + " PART COMPLETION" },
+                };
             },
             "Open book", delegate(int at) { Open("Ink & Ember > Her journal", delegate { return PieceBook(font, new List<Project> { journal }, 0, "Ink & Ember > Her journal"); }); },
             -1, null, null);
     }
 
+    // Today's session in words for a card's foot, as her pieces have it.
+    private string SessionWords()
+    {
+        double sessionMinutes = capri.Store.Number("session minutes", 0), into = Math.Min(sessionMinutes, Math.Max(0, (DateTime.UtcNow - SessionFrom).TotalMinutes));
+        bool today = SessionFrom.ToLocalTime().Date == DateTime.Now.Date && sessionMinutes > 0;
+        return today ? HoursMinutes(into) + " OF " + HoursMinutes(sessionMinutes) : "NO SESSION TODAY";
+    }
+
+    // How near today's next journal passage is: two more things lived since her last makes one.
+    private double NextPassageShare()
+    {
+        int lived = capri.Store.Get("day", "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries).Length;
+        int since = capri.Store.Get("journal lived day", "") == Today ? (int)capri.Store.Number("journal lived", 0) : 0;
+        return Math.Max(0, Math.Min(1, (lived - since) / 2.0));
+    }
+
     // ---------- Her desires: what she would like from them, written down as requests and added to ----------
+
+    // A request reads whole with this many notes on it.
+    private const int DesireNotes = 3;
 
     private string DesiresFile { get { return Path.Combine(WritingFolder, "desires.md"); } }
 
@@ -2536,8 +2698,15 @@ public class Neoni : ICapriMod, ICapriPet
                         y += 6;
                     }
                 };
-                card.Foot = "REQUEST " + (asks.Count - at) + " OF " + asks.Count;
-                card.Circles = new List<FootMark>();
+                int part = asks[at], noted = 0;
+                for (int i = 0; i < desires.WrittenIn.Count; i++) if (desires.WrittenIn[i] == part) noted++;
+                card.Foot = noted + (noted == 1 ? " PART   " : " PARTS   ") + SessionWords() + "   " + capri.Pet.Stat("energy") + "% ENERGY";
+                double asked = Math.Min(1, noted / (double)DesireNotes), next = Math.Min(1, DaysSince("desires") / 2);
+                card.Circles = new List<FootMark>
+                {
+                    new FootMark { Share = asked, Colour = Rose, Words = About(asked) + " REQUEST COMPLETION" },
+                    new FootMark { Share = next, Colour = Yellow, Words = About(next) + " PART COMPLETION" },
+                };
             },
             "Open book", delegate(int at) { Open("Ink & Ember > Her desires", delegate { return PieceBook(font, new List<Project> { desires }, 0, "Ink & Ember > Her desires"); }); },
             -1, null, null);
@@ -2870,6 +3039,19 @@ public class Neoni : ICapriMod, ICapriPet
 
     // An ask out to a brain at a time, so a slow one isn't asked twice.
     private bool asking;
+    // When her thoughts first found an ask of hers out; one out over four minutes is let go, so a stuck one doesn't hold
+    // the rest.
+    private DateTime askingSeen = DateTime.MinValue;
+
+    private void LetGoOfStuckAsk()
+    {
+        if (!asking) { askingSeen = DateTime.MinValue; return; }
+        if (askingSeen == DateTime.MinValue) { askingSeen = DateTime.UtcNow; return; }
+        if (DateTime.UtcNow - askingSeen < TimeSpan.FromMinutes(4)) return;
+        asking = false;
+        askingSeen = DateTime.MinValue;
+        capri.Log("Neoni: an ask of hers got no answer in four minutes; she let it go.");
+    }
 
     // ---------- Her pieces' pictures: from AI Horde through her free brains, kept beside each piece ----------
 
@@ -3082,7 +3264,9 @@ public class Neoni : ICapriMod, ICapriPet
             + (script ? "Write in screenplay form: scene lines, character names and dialogue. " : "Write in plain prose. ")
             + "About 200 words, the passage only, nothing before or after it. Never go against these facts: " + string.Join("; ", now.Facts.ToArray()) + ". "
             + Craft(script) + Lessons("books");
+        string more = capri.Store.Get(MoreKey(now), ""), wants = more.StartsWith(at + "|", StringComparison.Ordinal) ? more.Substring(more.IndexOf('|') + 1) : "";
         string question = "The plan: " + string.Join(" / ", now.Parts.ToArray()) + ". Now write passage " + (now.Done[at] + 1) + " of " + now.Needs[at] + " of the part \"" + now.Parts[at] + "\"."
+            + (wants.Length > 0 ? " The part still needs: " + wants + "; this passage gives it." : "")
             + (last.Length > 0 ? " It follows on from: " + last : "") + TaskRecall("book: " + now.Title);
         int part = at;
         asking = true;
@@ -3112,9 +3296,34 @@ public class Neoni : ICapriMod, ICapriPet
         again.WrittenIn.Add(part);
         again.Done[part] = Math.Min(again.Needs[part], again.Done[part] + 1);
         SaveProject(again);
+        capri.Store.Remove(MoreKey(again));
         TaskTry("book: " + again.Title, "Part " + (part + 1) + ", \"" + again.Parts[part] + "\": " + (kept.Length > 600 ? kept.Substring(0, 600) : kept), -1, null);
         capri.Log("Neoni: she wrote a passage of " + again.Title + ", part " + (part + 1) + ".");
-        if (again.Done[part] >= again.Needs[part] && part == again.Parts.Count - 1) Finish(again);
+        if (again.Done[part] >= again.Needs[part] && part == again.Parts.Count - 1) { Finish(again); return; }
+        if (again.Done[part] >= again.Needs[part]) CheckChapter(again, part);
+    }
+
+    // A part of her book finished, read against its heading: MORE adds a passage to it, up to two more than she planned.
+    private void CheckChapter(Project one, int part)
+    {
+        if (asking) return;
+        string file = one.File;
+        string system = "You read a part of a story Capri is writing against its heading in her plan. Reply DONE if it does what the heading says, "
+            + "or MORE: what's missing, in one short line, and nothing else. Keep it suitable for all ages.";
+        asking = true;
+        AskFreely(system, "The " + one.Kind + " \"" + one.Title + "\", part \"" + one.Parts[part] + "\":\n" + PartText(one, part), delegate(string verdict)
+        {
+            asking = false;
+            string said = (verdict ?? "").Trim();
+            if (!said.StartsWith("MORE", StringComparison.OrdinalIgnoreCase)) return;
+            Project again = ReadProject(file);
+            if (again == null || again.State == "finished" || part >= again.Parts.Count || again.Needs[part] >= 7) return;
+            string missing = said.Substring(4).TrimStart(':', ' ', '-').Trim();
+            again.Needs[part]++;
+            SaveProject(again);
+            capri.Store.Set(MoreKey(again), part + "|" + (missing.Length > 0 ? missing.Replace("|", "/") : "more on it"));
+            capri.Log("Neoni: she reread part " + (part + 1) + " of " + again.Title + " and it needs more: " + (missing.Length > 0 ? missing : "more on it") + ".");
+        });
     }
 
     // Done: shelved in Ink & Ember with her other books.
@@ -3127,21 +3336,70 @@ public class Neoni : ICapriMod, ICapriPet
         PutInStore(done);
     }
 
-    // Craft Corner in the shelf layout: each piece with her two estimates as circles; the card has its plan, what is set
-    // in stone, and today's session and her energy on its foot's line. Finished shows the finished ones.
-    private Control CraftCorner(Font font, int picked)
+    // Her pieces by where they live: the things she makes and sells in Craft Corner, her books in Ink & Ember, the writing
+    // she does for her jobs online in her Computer's Workbook.
+    private static readonly string[] CraftKinds = { "adoptable", "commission", "figure" };
+
+    private List<Project> Crafts()
+    {
+        List<Project> all = Projects().FindAll(one => one.Kind == DrawingKind || one.Kind == PrintKind);
+        all.AddRange(WorkPieces().FindAll(one => Array.IndexOf(CraftKinds, one.Kind) >= 0));
+        all.Sort((a, b) => (a.State == "finished").CompareTo(b.State == "finished"));
+        return all;
+    }
+
+    private List<Project> Books() { return Projects().FindAll(one => one.Kind != DrawingKind && one.Kind != PrintKind && one.Kind != "article"); }
+
+    private List<Project> WorkWriting()
+    {
+        List<Project> all = Projects().FindAll(one => one.Kind == "article");
+        all.AddRange(WorkPieces().FindAll(one => Array.IndexOf(CraftKinds, one.Kind) < 0));
+        all.Sort((a, b) => (a.State == "finished").CompareTo(b.State == "finished"));
+        return all;
+    }
+
+    // What she has made for work, kept in her work folder, newest first.
+    private List<Project> WorkPieces()
+    {
+        List<Project> all = new List<Project>();
+        if (!Directory.Exists(WorkFolder)) return all;
+        List<FileInfo> files = new List<FileInfo>(new DirectoryInfo(WorkFolder).GetFiles("*.md"));
+        files.Sort((a, b) => b.LastWriteTimeUtc.CompareTo(a.LastWriteTimeUtc));
+        foreach (FileInfo file in files)
+        {
+            try { Project one = ReadProject(file.FullName); if (one != null) all.Add(one); }
+            catch (IOException error) { capri.Log("Neoni: couldn't read her work " + file.Name + ": " + error.Message); }
+        }
+        return all;
+    }
+
+    private static string OnTheGo(List<Project> all)
+    {
+        int going = all.FindAll(one => one.State != "finished").Count, done = all.Count - going;
+        return going > 0 ? going + " on the go" : done + " finished";
+    }
+
+    private Control CraftCorner(Font font, int picked) { return Pieces(font, picked, "Craft Corner", Crafts(), "Search her crafts", "Read so far", true); }
+
+    private Control Shelved(Font font, int picked = 0) { return Pieces(font, picked, "Ink & Ember > Her writing", Books(), "Search her writing", "Open book", false); }
+
+    // Her books and her work writing have no picture: their parts and her notes side by side in its place.
+    private Control Workbook(Font font, int picked) { return Pieces(font, picked, "Computer > Workbook", WorkWriting(), "Search her work", "Read so far", false); }
+
+    private Control Pieces(Font font, int picked, string where, List<Project> all, string searchWord, string keyWord, bool pictured)
     {
         Color text = PageText, gold = Yellow, rose = Rose, dim = Color.FromArgb(Rose.R / 2, Rose.G / 2, Rose.B / 2), nowColour = capri.Ui.Colour("Writing now", Color.FromArgb(94, 240, 246));
         Prints(false);
-        List<Project> all = Projects();
-        return ShelfPage(font, "Search projects", all.Count, at => all[at].Title, at => CircleMark(all[at].Share, PartShare(all[at]), rose), at => Completion(all[at]),
+        List<string[]> store = ReadWork()["Store"];
+        return ShelfPage(font, searchWord, all.Count, at => all[at].Title, at => CircleMark(all[at].Share, PartShare(all[at]), rose), at => Completion(all[at]),
             delegate(ShelfCard card, int at)
             {
                 Project one = all[at];
                 card.Title = one.Title;
-                Image cover = PieceCover(one);
-                if (cover == null) AskCover(one);
-                card.Body = delegate(Graphics g, RectangleF area)
+                Image cover = pictured ? PieceCover(one) : null;
+                if (pictured && cover == null) AskCover(one);
+                if (!pictured) card.Body = delegate(Graphics g, RectangleF area) { SideBySide(g, area, one, card); };
+                else card.Body = delegate(Graphics g, RectangleF area)
                 {
                     // Her picture of it at the left, its kind and topic under it, her plan beside it.
                     RectangleF picture = new RectangleF(area.Left, area.Top, DishBox.Width, DishBox.Height);
@@ -3152,7 +3410,7 @@ public class Neoni : ICapriMod, ICapriPet
                     float scale = cover != null ? Math.Min((picture.Width - 8) / shown.Width, (picture.Height - 8) / shown.Height) : 1;
                     SizeF size = new SizeF(shown.Width * scale, shown.Height * scale);
                     g.DrawImage(shown, picture.Left + (picture.Width - size.Width) / 2, picture.Top + (picture.Height - size.Height) / 2, size.Width, size.Height);
-                    foreach (string line in Lines(g, (one.Kind + " / " + one.Topic).ToUpperInvariant(), card.Small, picture.Width, 2))
+                    foreach (string line in Lines(g, (one.Topic == one.Kind || string.IsNullOrEmpty(one.Topic) ? one.Kind : one.Kind + " / " + one.Topic).ToUpperInvariant(), card.Small, picture.Width, 2))
                     {
                         TextRenderer.DrawText(g, line, card.Small, new Point((int)picture.Left, (int)(picture.Bottom + 6)), dim, TextFormatFlags.NoPrefix);
                         picture.Height += card.Small.Height;
@@ -3170,9 +3428,13 @@ public class Neoni : ICapriMod, ICapriPet
                     }
                     y = Math.Max(y, picture.Bottom + card.Small.Height + 14) + 8;
                     bool printing = one.Kind == PrintKind;
-                    TextRenderer.DrawText(g, printing ? "OPENSCAD" : one.Kind == DrawingKind ? "HER NOTES" : "SET IN STONE", card.Small, new Point((int)area.Left, (int)y), gold, TextFormatFlags.NoPrefix);
+                    string[] listed = store.Find(row => Cell(row, 6) == Path.GetFileName(one.File ?? ""));
+                    List<string> facts = listed != null ? new List<string> { "$" + Cell(listed, 2) + ", she keeps " + Cell(listed, 3) + "%", "Up " + Cell(listed, 4) + " week(s)" }
+                        : printing ? new List<string> { ScadState } : one.Facts.ConvertAll(Unsourced);
+                    if (facts.Count == 0) return;
+                    TextRenderer.DrawText(g, listed != null ? "IN HER STORE" : printing ? "OPENSCAD" : one.Kind == DrawingKind ? "HER NOTES" : "SET IN STONE", card.Small, new Point((int)area.Left, (int)y), gold, TextFormatFlags.NoPrefix);
                     y += card.Small.Height + 4;
-                    foreach (string fact in printing ? new List<string> { ScadState } : one.Facts.ConvertAll(Unsourced))
+                    foreach (string fact in facts)
                     {
                         if (y > area.Bottom - card.Words.Height) break;
                         foreach (string line in Lines(g, "- " + fact, card.Words, area.Width, 1))
@@ -3185,14 +3447,64 @@ public class Neoni : ICapriMod, ICapriPet
                 bool today = SessionFrom.ToLocalTime().Date == DateTime.Now.Date && sessionMinutes > 0;
                 int energy = capri.Pet.Stat("energy");
                 bool drawing = one.Kind == DrawingKind, prints = one.Kind == PrintKind;
-                card.Foot = prints ? one.Parts.Count + (one.Parts.Count == 1 ? " PRINT" : " PRINTS") + "   OPENSCAD " + ScadState.ToUpperInvariant() + "   " + energy + "% ENERGY"
+                string[] sold = store.Find(row => Cell(row, 6) == Path.GetFileName(one.File ?? ""));
+                card.Foot = sold != null ? "SELLS FOR $" + Cell(sold, 2) + "   SHE KEEPS " + Cell(sold, 3) + "%   UP " + Cell(sold, 4) + " WEEK(S)"
+                    : one.State == "finished" ? one.Parts.Count + (one.Parts.Count == 1 ? " PART" : " PARTS") + "   FINISHED   " + (one.Kind ?? "").ToUpperInvariant()
+                    : prints ? one.Parts.Count + (one.Parts.Count == 1 ? " PRINT" : " PRINTS") + "   OPENSCAD " + ScadState.ToUpperInvariant() + "   " + energy + "% ENERGY"
                     : drawing ? one.Parts.Count + " LESSONS   " + (int)capri.Store.Number("sheets " + Today, 0) + " SHEETS TODAY   " + energy + "% ENERGY"
                     : one.Parts.Count + " PARTS   " + (today ? HoursMinutes(into) + " OF " + HoursMinutes(sessionMinutes) : "NO SESSION TODAY") + "   " + energy + "% ENERGY";
-                card.Circles = prints ? new List<FootMark>() : Estimates(one);
+                card.Circles = prints || sold != null ? new List<FootMark>() : Estimates(one);
                 card.Key = drawing ? "Her sheets" : prints ? "Open book" : null;
             },
-            "Read so far", delegate(int at) { if (all[at].Written.Count > 0 || all[at].Kind == PrintKind) Open("Craft Corner > " + all[at].Title, delegate { return PieceBook(font, all, at, "Craft Corner"); }); },
-            picked, "Finished", at => all[at].State == "finished");
+            keyWord, delegate(int at) { if (all[at].Written.Count > 0 || all[at].Kind == PrintKind) Open(where + " > " + all[at].Title, delegate { return PieceBook(font, all, at, where); }); },
+            picked, null, null);
+    }
+
+    // A piece with no picture: its kind and topic, then its parts on the left and her notes on the right.
+    private void SideBySide(Graphics g, RectangleF area, Project one, ShelfCard card)
+    {
+        Color rose = Rose, gold = Yellow, dim = Color.FromArgb(Rose.R / 2, Rose.G / 2, Rose.B / 2), nowColour = capri.Ui.Colour("Writing now", Color.FromArgb(94, 240, 246));
+        TextRenderer.DrawText(g, (one.Topic == one.Kind || string.IsNullOrEmpty(one.Topic) ? one.Kind : one.Kind + " / " + one.Topic).ToUpperInvariant(), card.Small, new Point((int)area.Left, (int)area.Top), dim, TextFormatFlags.NoPrefix);
+        float top = area.Top + card.Small.Height + 12, half = (area.Width - 16) / 2, right = area.Left + half + 16;
+        TextRenderer.DrawText(g, "PARTS", card.Small, new Point((int)area.Left, (int)top), gold, TextFormatFlags.NoPrefix);
+        TextRenderer.DrawText(g, "SET IN STONE", card.Small, new Point((int)right, (int)top), gold, TextFormatFlags.NoPrefix);
+        float y = top + card.Small.Height + 6;
+        int current;
+        for (current = 0; current < one.Parts.Count && one.Done[current] >= one.Needs[current]; current++) { }
+        for (int i = 0; i < one.Parts.Count && y < area.Bottom - card.Words.Height; i++)
+        {
+            bool done = one.Done[i] >= one.Needs[i], now = i == current && one.State != "finished";
+            string mark = done ? "● " : now ? "◉ " : "○ ";
+            foreach (string line in Lines(g, mark + one.Parts[i] + (now ? "  (" + one.Done[i] + " of " + one.Needs[i] + ")" : ""), card.Words, half, 2))
+            {
+                TextRenderer.DrawText(g, line, card.Words, new Point((int)area.Left, (int)y), now ? nowColour : done ? rose : dim, TextFormatFlags.NoPrefix);
+                y += card.Words.Height + 2;
+            }
+            y += 2;
+        }
+        y = top + card.Small.Height + 6;
+        foreach (string fact in one.Facts.ConvertAll(Unsourced))
+        {
+            if (y > area.Bottom - card.Words.Height) break;
+            foreach (string line in Lines(g, "- " + fact, card.Words, half, 2))
+            {
+                TextRenderer.DrawText(g, line, card.Words, new Point((int)right, (int)y), rose, TextFormatFlags.NoPrefix);
+                y += card.Words.Height + 2;
+            }
+        }
+    }
+
+    // Notes read as sentences: each ends with a full stop unless it has its own.
+    private static string AsSentences(List<string> notes)
+    {
+        List<string> made = new List<string>();
+        foreach (string note in notes)
+        {
+            string one = (note ?? "").Trim();
+            if (one.Length == 0) continue;
+            made.Add(".!?\"'".IndexOf(one[one.Length - 1]) >= 0 ? one : one + ".");
+        }
+        return string.Join(" ", made.ToArray());
     }
 
     // A piece's two circles: red her estimate of the whole of it, yellow of the part she is on.
@@ -3200,47 +3512,40 @@ public class Neoni : ICapriMod, ICapriPet
     {
         return new List<FootMark>
         {
-            new FootMark { Share = one.Share, Colour = Rose, Words = About(one.Share) + (one.Kind == DrawingKind ? " COURSE COMPLETION" : " BOOK COMPLETION") },
+            new FootMark { Share = one.Share, Colour = Rose, Words = About(one.Share) + (one.Kind == DrawingKind ? " COURSE COMPLETION" : Array.IndexOf(Kinds, one.Kind) >= 0 ? " BOOK COMPLETION" : " PIECE COMPLETION") },
             new FootMark { Share = PartShare(one), Colour = Yellow, Words = About(PartShare(one)) + (one.Kind == DrawingKind ? " LESSON COMPLETION" : " SECTION COMPLETION") },
         };
     }
 
     // The same two estimates in words, for a row's tip.
-    private static string Completion(Project one) { return About(one.Share) + " book completion, " + About(PartShare(one)) + " section completion"; }
+    private string Completion(Project one)
+    {
+        string more = capri.Store.Get(MoreKey(one), "");
+        int part;
+        string needs = more.Length > 0 && int.TryParse(more.Split('|')[0], out part) && part >= 0 && part < one.Parts.Count ? "; " + one.Parts[part] + " needs more" : "";
+        return About(one.Share) + " book completion, " + About(PartShare(one)) + " section completion" + needs;
+    }
 
     // Her writing, shelved in Ink & Ember in the shelf layout: each piece with her estimates as circles, red the
     // whole piece and yellow the part she is on; the picked one's blurb on its card; Open book opens it whole.
-    private Control Shelved(Font font)
-    {
-        List<Project> all = Projects().FindAll(one => one.Kind != DrawingKind && one.Kind != PrintKind);
-        Color rose = Rose, dim = Color.FromArgb(Rose.R / 2, Rose.G / 2, Rose.B / 2);
-        return ShelfPage(font, "Search her writing", all.Count, at => all[at].Title, at => CircleMark(all[at].Share, PartShare(all[at]), rose), at => Completion(all[at]),
-            delegate(ShelfCard card, int at)
-            {
-                Project one = all[at];
-                card.Title = one.Title;
-                card.Body = delegate(Graphics g, RectangleF area) { BlurbOn(g, area, one, card.Small, card.Words, false); };
-                card.Foot = one.Parts.Count + " PARTS   " + (one.Topic ?? "").ToUpperInvariant() + "   " + (one.Kind ?? "").ToUpperInvariant();
-                card.Circles = Estimates(one);
-            },
-            "Open book", delegate(int at) { Open("Ink & Ember > Her writing", delegate { return PieceBook(font, all, at, "Ink & Ember > Her writing"); }); },
-            -1, null, null);
-    }
 
     // A piece's kind and topic, then its blurb (or what it keeps to, before it has one).
-    private void BlurbOn(Graphics g, RectangleF area, Project one, Font small, Font words, bool centred)
+    // Its kind and its blurb inside the area given, the last line that fits ending "..."; where it ended.
+    private float BlurbOn(Graphics g, RectangleF area, Project one, Font small, Font words, bool centred)
     {
         Color rose = Rose;
         float y = area.Top;
         TextFormatFlags how = TextFormatFlags.NoPrefix | (centred ? TextFormatFlags.HorizontalCenter : 0);
         TextRenderer.DrawText(g, ((Regex.IsMatch(one.Kind ?? "", "^[aeiou]", RegexOptions.IgnoreCase) ? "An " : "A ") + one.Kind + "  /  " + one.Topic).ToUpperInvariant(), small, new Rectangle((int)area.Left, (int)y, (int)area.Width, small.Height + 2), rose, how);
         y += small.Height + 10;
-        string blurb = !string.IsNullOrEmpty(one.Blurb) ? one.Blurb : string.Join(" ", one.Facts.ConvertAll(Unsourced).ToArray());
-        foreach (string line in Lines(g, blurb, words, area.Width, 9))
+        string blurb = !string.IsNullOrEmpty(one.Blurb) ? one.Blurb : AsSentences(one.Facts.ConvertAll(Unsourced));
+        int fit = Math.Max(1, Math.Min(9, (int)((area.Bottom - y) / (words.Height + 2))));
+        foreach (string line in Lines(g, blurb, words, area.Width, fit))
         {
             TextRenderer.DrawText(g, line, words, new Rectangle((int)area.Left, (int)y, (int)area.Width, words.Height + 2), PageText, how);
             y += words.Height + 2;
         }
+        return y;
     }
 
     // A piece of hers as a book: its title page (title, by her, its blurb, its parts), then each part as she wrote it;
@@ -3260,13 +3565,16 @@ public class Neoni : ICapriMod, ICapriPet
                 TextRenderer.DrawText(g, line, book.Head, new Rectangle((int)left.Left + 14, (int)y, (int)wide, book.Head.Height), rose, TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPrefix);
                 y += book.Head.Height;
             }
-            TextRenderer.DrawText(g, "by Capri", book.Words, new Rectangle((int)left.Left + 14, (int)y + 4, (int)wide, book.Words.Height + 2), PageText, TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPrefix);
-            BlurbOn(g, new RectangleF(left.Left + 24, y + book.Words.Height + 14, wide - 20, 170), one, book.Small, book.Words, true);
-            float py = left.Top + 250;
-            for (int i = 0; i < one.Parts.Count && py < left.Bottom - 40; i++)
+            TextRenderer.DrawText(g, "by " + capri.Name, book.Words, new Rectangle((int)left.Left + 14, (int)y + 4, (int)wide, book.Words.Height + 2), PageText, TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPrefix);
+            float ended = BlurbOn(g, new RectangleF(left.Left + 24, y + book.Words.Height + 14, wide - 20, 170), one, book.Small, book.Words, true);
+            // Its contents under the blurb, never over it; what doesn't fit is counted on the last line.
+            float py = Math.Max(left.Top + 250, ended + 12), row = book.Words.Height + 4;
+            int room = Math.Max(0, (int)((left.Bottom - 40 - py) / row));
+            for (int i = 0; i < one.Parts.Count && i < room; i++)
             {
-                TextRenderer.DrawText(g, (i + 1) + ". " + one.Parts[i], book.Words, new Point((int)left.Left + 30, (int)py), rose, TextFormatFlags.NoPrefix);
-                py += book.Words.Height + 4;
+                string said = i == room - 1 && one.Parts.Count > room ? "and " + (one.Parts.Count - i) + " more" : (i + 1) + ". " + one.Parts[i];
+                TextRenderer.DrawText(g, said, book.Words, new Point((int)left.Left + 30, (int)py), rose, TextFormatFlags.NoPrefix);
+                py += row;
             }
         };
         int shown = -1;
@@ -3308,6 +3616,8 @@ public class Neoni : ICapriMod, ICapriPet
         BackKey(page, delegate
         {
             if (backTo == "Craft Corner") Open("Craft Corner", delegate { return CraftCorner(font, at); });
+            else if (backTo == "Computer > Workbook") Open(backTo, delegate { return Workbook(font, at); });
+            else if (backTo == "Ink & Ember > Her writing") Open(backTo, delegate { return Shelved(font, at); });
             else if (backTo == "Ink & Ember > Her journal") Open(backTo, delegate { return JournalPage(font); });
             else if (backTo == "Ink & Ember > Her desires") Open(backTo, delegate { return DesiresPage(font); });
             else Open(backTo, delegate { return Shelved(font); });
@@ -3339,6 +3649,19 @@ public class Neoni : ICapriMod, ICapriPet
     }
 
     private double FeedLeft { get { return capri.Store.Number("coop feed", BagDays); } }
+
+    // Her task now, not the coop's day: a bag of feed bought into the coop's store when it runs low, if she can pay.
+    private void FeedHens()
+    {
+        Grocery bag;
+        if (!Stocked().Contains("chicken feed") || !groceries.TryGetValue("chicken feed", out bag)) { capri.Log("Neoni: her grocer has no chicken feed today."); return; }
+        if (PointsOn && (Pocket < bag.Price || !SpendPocket(bag.Price, "hen feed"))) { capri.Log("Neoni: she can't afford chicken feed yet."); return; }
+        capri.Store.Set("coop feed", FeedLeft + BagDays);
+        capri.Store.Set("grass days", 0);
+        capri.Log("Neoni: she bought a bag of chicken feed for " + bag.Price + " points and filled the coop's feeder.");
+        Order("chicken feed", bag.Price);
+        AddToDay("fed her hens");
+    }
 
     private List<string> Listed(string key) { return new List<string>(capri.Store.Get(key, "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries)); }
 
@@ -3569,16 +3892,10 @@ public class Neoni : ICapriMod, ICapriPet
         capri.Store.Set("coop day", today);
         List<string> hens = Hens();
         double feed = FeedLeft;
-        Grocery bag;
-        if (feed < hens.Count * 5 && Stocked().Contains("chicken feed") && groceries.TryGetValue("chicken feed", out bag) && (!PointsOn || Pocket >= bag.Price + FoodReserve) && SpendPocket(bag.Price, "hen feed"))
-        {
-            feed += BagDays;
-            capri.Log("Neoni: she bought a bag of chicken feed for " + bag.Price + " points.");
-            Order("chicken feed", bag.Price);
-        }
         bool fed = feed >= hens.Count;
         if (fed) feed -= hens.Count;
         capri.Store.Set("coop feed", feed);
+        capri.Store.Set("grass days", fed ? 0 : capri.Store.Number("grass days", 0) + 1);
         List<string> treats = Listed("treats");
         double odds = (fed ? 0.7 : 0.3) + (treats.Count > 0 ? 0.1 : 0);
         if (Season() == "winter") odds *= 0.6;
@@ -3789,8 +4106,8 @@ public class Neoni : ICapriMod, ICapriPet
         return housePainted != null && houseParts != null && houseHer != null;
     }
 
-    // Her walking sheet as she looks now: the worn skin's own (house_her.png in it, the same layout) or hers; looked at
-    // again every few seconds, so a skin put on or taken off shows in her house.
+    // Her walking sheet as she looks now: the worn skin's own (house_her.png in it, the same layout, or one column of a
+    // still each: front, back, left, right) or hers; looked at again every few seconds, so a skin put on or off shows.
     private Bitmap HerSheet
     {
         get
@@ -3806,11 +4123,20 @@ public class Neoni : ICapriMod, ICapriPet
         Bitmap worn = null;
         try { worn = capri.Art("house_her"); }
         catch (Exception error) { capri.Log("Neoni: couldn't read the skin's house sheet: " + error.Message); }
-        if (worn != null && (worn.Width != worn.Height || worn.Width % 4 != 0 || worn.Width < HerCell * 4 || worn.Width > HerCell * 16)) { worn.Dispose(); worn = null; }
+        if (worn != null && !SheetFits(worn)) { worn.Dispose(); worn = null; }
         Bitmap was = houseHerWorn;
         houseHerWorn = worn;
         if (was != null) was.Dispose();
     }
+
+    // Four by four, a walk of four frames a facing; or one column, a still a facing. Either a cell from 128 to 512.
+    private static bool SheetFits(Bitmap sheet)
+    {
+        int across = SheetColumns(sheet), cell = sheet.Width / across;
+        return sheet.Width % across == 0 && sheet.Height == cell * 4 && cell >= HerCell && cell <= HerCell * 4;
+    }
+
+    private static int SheetColumns(Bitmap sheet) { return sheet.Height >= sheet.Width * 2 ? 1 : 4; }
 
     private Bitmap ArtFile(string file)
     {
@@ -4080,8 +4406,8 @@ public class Neoni : ICapriMod, ICapriPet
         int row = dancing ? 0 : herFacing, frame = dancing ? ticks % 4 : route.Count > 0 ? herStep % 4 : 0;
         if (dancing && ticks % 2 == 1) box.Y -= 3;
         g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
-        Bitmap sheet = HerSheet; int cell = sheet.Width / 4;
-        g.DrawImage(sheet, box, new Rectangle(frame * cell, row * cell, cell, cell), GraphicsUnit.Pixel);
+        Bitmap sheet = HerSheet; int across = SheetColumns(sheet), cell = sheet.Width / across;
+        g.DrawImage(sheet, box, new Rectangle(frame % across * cell, row * cell, cell, cell), GraphicsUnit.Pixel);
         if (!dancing) return;
         g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
         bool leftUp = ticks % 2 == 0;
@@ -5102,6 +5428,9 @@ public class Neoni : ICapriMod, ICapriPet
     // A notepad with a heart, for her desires' tile.
     private static readonly string[] NoteRows = { "", "  dddddddddddd", "  d          d", "  d llllllll d", "  d          d", "  d llllll   d", "  d          d", "  d  mm mm   d", "  d mmmmmmm  d", "  d  mmmmm   d", "  d   mmm    d", "  d    m     d", "  d          d", "  dddddddddddd" };
 
+    // Her Workbook: a page of her work writing, its lines and a pen across it.
+    private static readonly string[] PageRows = { "", "  dddddddddd", "  d        d", "  d llllll d   y", "  d        d  yy", "  d lllll  d yy", "  d        dyy", "  d llllll dy", "  d       yd", "  d llll mm d", "  d       m d", "  d llllll  d", "  d        d", "  dddddddddd" };
+
     // Her journal: a book with her on its cover, her own little figure on it.
     private static readonly string[] JournalRows = { "", "   ccmmmmmmmmmm", "   cc        mw", "   cc   mm   mw", "   cc  mmmm  mw", "   cc mmwmm  mw", "   cc  mgm   mw", "   cc  ddd   mw", "   cc  dgd   mw", "   cc  d d   mw", "   cc  d d   mw", "   cc        mw", "   cc  yyyy  mw", "   cc        mw", "   ccmmmmmmmmmm" };
 
@@ -5435,7 +5764,21 @@ public class Neoni : ICapriMod, ICapriPet
     private int Mess { get { return (int)capri.Store.Number("mess", 0); } set { capri.Store.Set("mess", Math.Max(0, Math.Min(20, value))); } }
 
     private int Dishes { get { return (int)capri.Store.Number("dishes", 0); } set { capri.Store.Set("dishes", Math.Max(0, Math.Min(12, value))); } }
-    private int Clothes { get { return (int)capri.Store.Number("clothes", 0); } set { capri.Store.Set("clothes", Math.Max(0, Math.Min(14, value))); } }
+    private const int MostClothes = 14;
+    private int Clothes { get { return (int)capri.Store.Number("clothes", 0); } set { capri.Store.Set("clothes", Math.Max(0, Math.Min(MostClothes, value))); } }
+    // The least a whole need's urgency weighs: a break's.
+    private const double UrgencyWeight = 1.5;
+
+    // What a task usually takes her, in minutes: the middle of its range.
+    private static int UsualMinutes(string name)
+    {
+        int[] range;
+        return Takes.TryGetValue(name, out range) ? (range[0] + range[1]) / 2 : 30;
+    }
+
+    // A need's urgency counts more on a task that's soon done: half an hour over its usual time, a quarter of an hour's
+    // task twice, a two-hour one a quarter, within a half and three.
+    private static double Quick(string name) { return Math.Max(0.5, Math.Min(3, 30.0 / Math.Max(1, UsualMinutes(name)))); }
     private int Rubbish { get { return (int)capri.Store.Number("rubbish", 0); } set { capri.Store.Set("rubbish", Math.Max(0, Math.Min(20, value))); } }
 
     // Days since a chore was last done; counted from the first time she sees it, so nothing is due at once.
@@ -5448,10 +5791,43 @@ public class Neoni : ICapriMod, ICapriPet
 
     private void Done(string chore) { capri.Store.Set("done " + chore, DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture)); }
 
+    // Her cleaning routine, picked once by how neat she likes things and kept: a little every evening, a big clean on her
+    // weekend, or spot cleans when the mess gets to her.
+    private string Routine
+    {
+        get
+        {
+            string kept = capri.Store.Get("routine", "");
+            if (kept.Length > 0) return kept;
+            double neat = Neatness;
+            kept = neat >= 1.2 ? "evening" : neat >= 0.8 ? (chance.Next(2) == 0 ? "weekend" : "evening") : "spot";
+            capri.Store.Set("routine", kept);
+            capri.Log("Neoni: her cleaning routine is " + (kept == "evening" ? "a tidy every evening" : kept == "weekend" ? "a big clean on her weekend" : "spot cleans when the mess gets to her") + ".");
+            return kept;
+        }
+    }
+
+    // How much her routine leans a chore now.
+    private double RoutineLean(string chore)
+    {
+        DayOfWeek day = DateTime.Now.DayOfWeek;
+        int hour = DateTime.Now.Hour;
+        bool weekend = day == DayOfWeek.Saturday || day == DayOfWeek.Sunday, evening = hour >= 17 && hour < 22;
+        bool big = chore == "laundry" || chore == "vacuum" || chore == "mow" || chore == "clean coop";
+        bool daily = chore == "dishes" || chore == "rubbish" || chore == "tidy";
+        switch (Routine)
+        {
+            case "weekend": return big ? (weekend ? 3 : 0.4) : 1;
+            case "evening": return daily ? (evening ? 3 : 0.5) : big ? (evening ? 1.5 : 0.7) : 1;
+            default: return 1;
+        }
+    }
+
     // Her chores, each on its own rhythm and weighed with the rest: more on her mind the longer it waits,
     // sooner for the neat.
-    private void Chores(Action<string, double, Action, string[]> offer, Dictionary<string, string> places, int energy)
+    private void Chores(Action<string, double, Action, string[]> plain, Dictionary<string, string> places, int energy)
     {
+        Action<string, double, Action, string[]> offer = delegate(string name, double weight, Action act, string[] next) { plain(name, weight * RoutineLean(name), act, next); };
         double neat = Neatness;
         int hour = DateTime.Now.Hour;
         string today = DateTime.Now.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
@@ -5538,6 +5914,8 @@ public class Neoni : ICapriMod, ICapriPet
     private double Leaned(string name, double weight)
     {
         if (weight <= 0 || DrivenAlready.Contains(name) || Owned(name)) return weight;
+        // Short for her bills, finding work isn't leaned down by a low drive for Work: need comes before liking.
+        if ((name == "apply" || name == "look for work") && BillsDue > 0 && Pocket < BillsDue) return weight;
         double[] dpi = TaskDpi(name);
         return dpi == null ? weight : weight * (0.5 + dpi[0]);
     }
@@ -5735,6 +6113,8 @@ public class Neoni : ICapriMod, ICapriPet
 
     private bool AimDone(string aim)
     {
+        // Earning toward her rent is done when the rent is covered, not after one go.
+        if (aim == "earn" && Pocket < BillsDue) return false;
         string today = DateTime.Now.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
         string[] kept = capri.Store.Get("done today", "").Split('|');
         if (kept.Length != 2 || kept[0] != today) return false;
@@ -5831,6 +6211,109 @@ public class Neoni : ICapriMod, ICapriPet
         return kept.Length == 2 && kept[0] == today && Array.IndexOf(kept[1].Split(';'), name.Replace("|", "/").Replace(";", ",")) >= 0;
     }
 
+    // Urgency, the U of DPIU: 0 at a need's start, 1 at its issue, up to 2 overdue, rising as a square. Worked out as she
+    // weighs a pick, never kept on a topic or her personality.
+    internal static double Rising(double t, double start, double issue)
+    {
+        if (issue <= start || t <= start) return 0;
+        double r = (t - start) / (issue - start);
+        return Math.Min(2, r * r);
+    }
+
+    // Each need now, by the task it calls for: how urgent, and why in her log's words. Its start and issue are in its own
+    // units: days ripe, days of feed, mess, clean clothes left, the week gone with her money short.
+    private Dictionary<string, KeyValuePair<double, string>> Needs(Dictionary<string, List<string[]>> work)
+    {
+        Dictionary<string, KeyValuePair<double, string>> needs = new Dictionary<string, KeyValuePair<double, string>>();
+        Action<string, double, string> need = delegate(string task, double u, string why)
+        {
+            KeyValuePair<double, string> was;
+            if (u > 0 && (!needs.TryGetValue(task, out was) || was.Key < u)) needs[task] = new KeyValuePair<double, string>(u, why);
+        };
+        // Ripe crops: from the day each ripens to the day it goes off or the birds get it.
+        int today = DayNumber(DateTime.Now);
+        foreach (string[] slot in Bed())
+        {
+            GardenCrop crop = CropOf(slot[0]);
+            int sown;
+            if (crop == null || !int.TryParse(slot[1], out sown)) continue;
+            int ripeFor = today - sown - GrowDays(crop);
+            if (ripeFor >= 0) need("pick", Rising(ripeFor, 0, SpoilDays(crop)), "her " + crop.Name + " goes off in " + Math.Max(0, SpoilDays(crop) - ripeFor) + " day(s)");
+        }
+        // Her hens: from a day of feed left in the coop to two days on grass alone.
+        int hens = Hens().Count;
+        if (hens > 0)
+        {
+            double feedDays = FeedLeft / hens, grass = capri.Store.Number("grass days", 0);
+            need("feed hens", Rising(Math.Max(0, 1 - feedDays) + grass, 0, 3), feedDays >= 1 ? "her hens have " + (int)feedDays + " day(s) of feed" : "her hens are out of feed");
+        }
+        // The house, by how neat she likes it, and her workshop.
+        double neat = Math.Max(0.3, Neatness);
+        need("tidy", Rising(Mess, 2 / neat, 8 / neat), "the house is a mess");
+        need("tidy workshop", Rising(capri.Store.Number("workshop mess", 0), 3, 8), "her workshop is a mess");
+        // Her journal: the more she has lived since she last wrote in it, the more it calls, full at six things.
+        int lived = capri.Store.Get("day", "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries).Length;
+        int since = capri.Store.Get("journal lived day", "") == Today ? (int)capri.Store.Number("journal lived", 0) : 0;
+        if (JournalPull(lived, capri.Pet.Stat("energy")) > 0) need("journal", Rising(lived - since, 0, 6), "she hasn't written up " + (lived - since) + " thing(s) of her day");
+        // Clean clothes: from three days' worth left to none.
+        need("laundry", Rising(Clothes, MostClothes - 3, MostClothes), "she's nearly out of clean clothes");
+        // A job with set hours: its start is an issue time each shift day, climbing from an hour before; a start an hour
+        // gone with no work is counted against her there.
+        string[] shift = work["Jobs"].Find(ByTheHour);
+        int start = StartMinutes(Cell(shift, 8));
+        if (shift != null && start >= 0 && ShiftToday(shift) && WorkedToday() == 0)
+        {
+            double now = DateTime.Now.TimeOfDay.TotalMinutes;
+            need("work", Rising(now, start - 60, start), "her shift at " + Cell(shift, 0) + " starts at " + ClockOf(start));
+            if (now >= start + 60) MissedStart(shift, start);
+        }
+        // A deadline: from twice the days a job's pieces take to its due day, overdue past it.
+        foreach (string[] job in work["Jobs"])
+        {
+            DateTime due = DueOf(job);
+            if (ByTheHour(job) || due == DateTime.MaxValue) continue;
+            double left = (due - DateTime.Now).TotalDays, takes = DaysItTakes(job);
+            need("gig", Rising(-left, -2 * takes, 0), Cell(job, 0) + (left < 0 ? " is overdue" : " is due in " + Math.Max(1, (int)Math.Ceiling(left)) + " day(s)"));
+        }
+        // Money: what's due less what she can still make before it's due; finding work first, her side earners half.
+        int gap = BillsDue - Pocket - StillToEarn();
+        if (PointsOn && gap > 0 && BillsDue > 0)
+        {
+            double u = Rising(WeekGone + gap / (double)BillsDue, 0, 1);
+            string why = "her bills are " + gap + " short of what she can still make this week";
+            int waiting = Waiting(work).Count;
+            bool openings = work["Openings"].Count > 0, room = work["Jobs"].Count + waiting < MostJobs;
+            if (room) need(openings ? "apply" : "look for work", u, why + (openings ? " and " + work["Openings"].Count + " opening(s) wait" : ""));
+            need("work", u, why);
+            need("gig", u, why);
+            // While openings wait, applying takes the whole need. A reply out pays nothing before the bills (a job's first pay
+            // comes a week after a yes), so her side earners take it then, as they do half of it with nothing to apply for.
+            double side = openings && room ? 0 : waiting > 0 ? u : u / 2;
+            foreach (string one in new[] { "adoptables", "blog post", "stream", "patron post", "print", "offer help" }) need(one, side, why + (waiting > 0 ? " and " + waiting + " repl" + (waiting == 1 ? "y is" : "ies are") + " still out" : ""));
+        }
+        return needs;
+    }
+
+    // What she can still make before her bills are due: her hourly job's hours left this week, the pieces of her gigs she
+    // can do by then, and her store's and channels' takings at this week's pace.
+    private int StillToEarn()
+    {
+        double made = 0;
+        Dictionary<string, List<string[]>> work = ReadWork();
+        string[] job = work["Jobs"].Find(ByTheHour);
+        if (job != null) made += Num(Cell(job, 2)) * Math.Max(0, Num(Cell(job, 4)) - capri.Store.Number("worked this week", 0));
+        foreach (string[] gig in work["Jobs"]) if (!ByTheHour(gig)) made += InTime(gig, PiecesLeft(gig));
+        double taken = 0;
+        foreach (string row in capri.Store.Get("earned this week", "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            string[] cells = row.Split('|');
+            if (cells.Length >= 2) taken += Num(cells[1]);
+        }
+        double gone = Math.Max(0.15, WeekGone);
+        made += taken / gone * Math.Max(0, 1 - WeekGone);
+        return (int)made;
+    }
+
     // How hard she works for money: from how short she is for her bills, her stress, her budget, what she saves for,
     // and a little from her energy and stimulation. Bills don't ask whether she's tired.
     private double WorkEthic
@@ -5872,8 +6355,10 @@ public class Neoni : ICapriMod, ICapriPet
     private void ThingsToDo()
     {
         if (!capri.Brain.FreeOn) return;
-        // Her day first, whatever she then does: the fridge, the coop and garden, an upgrade she has saved for.
+        LetGoOfStuckAsk();
+        // Her day first, whatever she then does: the fridge, the coop and garden, an upgrade she has saved for, a reply due.
         Reread();
+        HearBack();
         Expire();
         CoopDay();
         MaybeUpgrade();
@@ -5910,17 +6395,17 @@ public class Neoni : ICapriMod, ICapriPet
         int stim = capri.Pet.Stat("stimulation");
         bool over = stim > 85;
         offer("nothing", 1.5 + (energy < 35 ? (35 - energy) / 5.0 : 0) + BusyMinutes / 30 + (over ? 2 : 0), null, null);
-        // Her journal: something she does every day, kept for them, written once she has lived some of the day and before
-        // she sleeps at the latest.
+        // Her journal: something she does every day, kept for them, a passage as her day goes and its close once she has
+        // lived enough of it or is tired, before she sleeps at the latest.
         int lived = capri.Store.Get("day", "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries).Length;
-        if (!asking && !DoneToday("journal") && lived >= 2)
-            offer("journal", (energy < 35 || lived >= 6 ? 6 : 0.8) + (bored ? 0.4 : 0) + BusyMinutes / 60, delegate { WriteJournal(); }, null);
+        double journalPull = asking ? 0 : JournalPull(lived, energy);
+        if (journalPull > 0) offer("journal", journalPull + (bored ? 0.4 : 0) + BusyMinutes / 60, delegate { WriteJournal(); }, null);
         // Her desires: something she'd like from them written down, every two days at most, more when lonely.
         if (!asking && capri.Store.Get("day", "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries).Length >= 3 && DaysSince("desires") >= 2 && capri.Store.Get("desires tried", "") != Today)
             offer("desires", 0.3 + (lonely ? 0.4 : 0), delegate { capri.Store.Set("desires tried", Today); WriteDesire(); }, null);
         places["desires"] = "bed";
         // Tidying her house, sooner the neater she is and the bigger the mess.
-        if (Mess >= 2) offer("tidy", Mess * 0.3 * Neatness, delegate { Tidy(); }, null);
+        if (Mess >= 2) offer("tidy", Mess * 0.3 * Neatness * RoutineLean("tidy"), delegate { Tidy(); }, null);
         Chores(offer, places, energy);
         // Her bills on her mind: going over her budget, which can lead to cooking at home rather than spending.
         if (stress >= 0.3) offer("budget", stress * 4, delegate { capri.Log("Neoni: she went over her budget, stress " + stress.ToString("0.00", CultureInfo.InvariantCulture) + ".");  }, new[] { "cook", "dinner ideas" });
@@ -5928,9 +6413,9 @@ public class Neoni : ICapriMod, ICapriPet
         // A shower, more on her mind the grubbier she feels.
         int clean = capri.Pet.Stat("cleanliness");
         if (clean < 60) offer("shower", (60 - clean) / 8.0, delegate { Shower(); }, null);
-        // A new recipe for her cookbook, made with a free brain from what her grocer stocks (her world has no books
-        // to read, so she makes them), more the more she's into cooking.
-        if (!asking && recipes.Count < 80) offer("find recipe", 0.4 + drive("Cooking") * (bored ? 1.5 : 1), delegate { FindRecipe(); }, new[] { "cook" });
+        // A new recipe from a free brain, more the more she's into cooking, and as much as her work while her cookbook is
+        // small, so it grows a few a day.
+        if (!asking && recipes.Count < 80) offer("find recipe", 0.4 + (recipes.Count < 40 ? 3.0 * (40 - recipes.Count) / 40.0 : 0) + drive("Cooking") * (bored ? 1.5 : 1), delegate { FindRecipe(); }, new[] { "cook" });
         // Groceries: when her fridge runs low, or now and then when she fancies something different.
         if (Feeding && recipes.Count > 0)
         {
@@ -5986,7 +6471,7 @@ public class Neoni : ICapriMod, ICapriPet
         if (InSession || PcFree)
             offer("story", Math.Max(drive("Creative writing"), drive("Writing a novel")) + (Writing() != null ? 0.5 : 0) + pull / 2 + (InSession ? 2 : 0), delegate { if (!InSession) StartSession(); Write(); }, creative.ToArray());
         // An article on today's news, from her drive for journalism or writing, likelier when money is tight.
-        if (!asking) offer("article", 0.1 + Math.Max(drive("Journalism"), drive("Creative writing") / 2) + stress + pull, delegate { Article(); }, new[] { "story" });
+        if (!asking) offer("article", 0.1 + Math.Max(drive("Journalism"), drive("Creative writing") / 2) + stress + pull + (ArticleOnTheGo() != null ? 0.6 : 0), delegate { Article(); }, new[] { "story" });
         // A declined article of hers, written again from her editor's word, a try a day, up to her pitches.
         Project declined = asking ? null : DeclinedArticle();
         if (declined != null)
@@ -5995,6 +6480,9 @@ public class Neoni : ICapriMod, ICapriPet
             places["rewrite"] = "desk";
         }
         if (Hens().Count > 0) offer("hens", lonely ? 1.2 : 0.4, delegate { say("Spent a while with my hens.", "spend time with her hens"); }, new[] { "garden", "hatch" });
+        if (Hens().Count > 0 && FeedLeft < Hens().Count * 2) { offer("feed hens", 0.6, delegate { FeedHens(); }, new[] { "hens" }); places["feed hens"] = "coop"; }
+        double workshop = capri.Store.Number("workshop mess", 0);
+        if (workshop >= 3) { offer("tidy workshop", workshop * 0.3 * Neatness, delegate { capri.Store.Set("workshop mess", 0); capri.Log("Neoni: she tidied her workshop."); AddToDay("tidied her workshop"); }, null); places["tidy workshop"] = "craft room"; }
         if (CanHatch) offer("hatch", lonely ? 0.6 : 0.2, delegate { LetHatch(); }, null);
         // Work: an hour of the data-entry job she has, while their PC is free, more likely the more her bills weigh
         // on her; up to the job's hours a week.
@@ -6007,7 +6495,7 @@ public class Neoni : ICapriMod, ICapriPet
         int unbought = wants.FindAll(one => !Owns(one.Name)).Count;
         if (!asking && unbought < 40) offer("browse", 0.3 * (1 - stress) * (bored ? 1.5 : 1) / Thrift, delegate { Browse(); }, null);
         // Her income: jobs she finds, her store, her channels and her study, more the more money worries her.
-        if (!asking) IncomeThoughts(offer, places, stress, pull, energy);
+        IncomeThoughts(offer, places, stress, pull, energy);
         // Each weighed as a person would: what it gives her rings, how new it is, her money and her work ethic.
         // No hour is her night: tired is her energy alone. Over a day she gets round to all of it.
         bool tired = energy < 25;
@@ -6015,6 +6503,10 @@ public class Neoni : ICapriMod, ICapriPet
         // What she hasn't got round to today pulls harder the more of her day she has spent on other things.
         string[] today = capri.Store.Get("done today", "").Split('|');
         double undone = Math.Min(3, 1.6 + (today.Length == 2 && today[0] == DateTime.Now.ToString("yyyyMMdd", CultureInfo.InvariantCulture) ? today[1].Split(';').Length * 0.1 : 0));
+        Dictionary<string, List<string[]>> jobsNow = ReadWork();
+        Dictionary<string, KeyValuePair<double, string>> needs = Needs(jobsNow);
+        Dictionary<string, double> urgent = new Dictionary<string, double>();
+        foreach (string name in weights.Keys) { KeyValuePair<double, string> one; if (needs.TryGetValue(name, out one)) urgent[name] = one.Key; }
         foreach (string name in new List<string>(weights.Keys))
         {
             // What she earns by doesn't fade from her mind for having done it, while money worries her.
@@ -6027,18 +6519,28 @@ public class Neoni : ICapriMod, ICapriPet
             // Overstimulated, only loud things are the last she wants: browsing and playing with her things. Calm work
             // (writing, her cookbooks, her budget, her jobs) stays as it is.
             if (over && (name == "browse" || name == "music" || name == "game" || wants.Exists(w => w.Name == name))) weight *= 0.3;
-            // What she hasn't got round to today comes to mind sooner.
-            if (name != "nothing" && !DoneToday(name)) weight *= undone;
+            // What she hasn't got round to today comes to mind sooner, and what can't wait does however often she did it.
+            if (name != "nothing" && (!DoneToday(name) || urgent.ContainsKey(name))) weight *= undone;
             // Her day's plan: what it holds and she hasn't got to yet comes first.
             if (Array.Exists(aims, one => InAim(one, name) && !AimDone(one))) weight *= 1.5;
             if (tired) weight *= name == "nothing" ? 3 : Earning.Contains(name) ? (owing ? 0.8 : 0.3) : 0.7;
             weights[name] = weight;
         }
+        // Urgency on top, after the rest: a whole need weighs as much as what she'd most like to do now (a break's weight at
+        // least), never leaned down by drive, and a break shrinks while it presses. Still a weight, so she still chooses.
+        double most = 0, top = UrgencyWeight;
+        foreach (double one in weights.Values) top = Math.Max(top, one);
+        foreach (KeyValuePair<string, double> one in urgent) { weights[one.Key] += one.Value * top * Quick(one.Key); most = Math.Max(most, one.Value); }
+        if (weights.ContainsKey("nothing") && energy >= 25) weights["nothing"] *= Math.Max(0.1, 1 - most / 2);
+        List<string> urgencies = new List<string>();
+        foreach (KeyValuePair<string, double> one in urgent) urgencies.Add(one.Key.Replace("|", "/").Replace(";", ",") + "|" + Math.Round(one.Value * 100).ToString(CultureInfo.InvariantCulture));
+        capri.Store.Set("urgency", string.Join(";", urgencies.ToArray()));
         // What the last thing brought to mind comes first, now and then.
         string[] led = capri.Store.Get("led to", "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
         capri.Store.Set("led to", "");
         string picked = led.Length > 0 && chance.Next(10) < 4 ? Pick(weights, led) ?? Pick(weights, null) : Pick(weights, null);
         Weighed(weights, picked);
+        if (picked != null && urgent.ContainsKey(picked)) capri.Log("Neoni: " + picked + " came first: " + needs[picked].Value + (Quick(picked) > 1 ? ", and it's quick (about " + UsualMinutes(picked) + " minutes)" : "") + ".");
         // Resting, she takes a break somewhere to rest, and stays a while.
         if (picked == "nothing" || picked == null)
         {
@@ -6050,12 +6552,14 @@ public class Neoni : ICapriMod, ICapriPet
             return;
         }
         int fullBefore = capri.Pet.Stat("fullness");
+        CountThing(picked);
         if (!OwnMemory(picked)) TaskRecall(picked);
         Doing(picked);
         acts[picked]();
         Did(picked);
         string place;
         if (places.TryGetValue(picked, out place)) GoTo(place);
+        if (place == "craft room" && picked != "tidy workshop") capri.Store.Set("workshop mess", Math.Min(12, capri.Store.Number("workshop mess", 0) + 1));
         // A want of hers takes a thing's time, its passion for its own topic setting how long she stays.
         int took = Occupied(picked);
         if (!OwnMemory(picked))
@@ -6072,6 +6576,22 @@ public class Neoni : ICapriMod, ICapriPet
         if (picked == "story" && InSession) BusyUntil = SessionEnds;
         capri.Store.Set("led to", string.Join(",", leads[picked]));
         Rethink();
+    }
+
+    // How many things she did today and how many were rests; the day before's said in her log when a new one begins.
+    private void CountThing(string picked)
+    {
+        if (capri.Store.Get("things day", "") != Today)
+        {
+            string was = capri.Store.Get("things day", "");
+            if (was.Length > 0) capri.Log("Neoni: her day " + was + ": " + (int)capri.Store.Number("things", 0) + " things, " + (int)capri.Store.Number("rests", 0) + " of them rests.");
+            capri.Store.Set("things day", Today);
+            capri.Store.Set("things", 0);
+            capri.Store.Set("rests", 0);
+        }
+        capri.Store.Set("things", capri.Store.Number("things", 0) + 1);
+        if (picked == "nothing") capri.Store.Set("rests", capri.Store.Number("rests", 0) + 1);
+        else if (Takes.ContainsKey(picked) && picked != "work") AddToDay(picked);
     }
 
     // One of the weighed choices, by weight; only among those named when given, or null when none of them is there.
@@ -6554,7 +7074,7 @@ public class Neoni : ICapriMod, ICapriPet
             string[] row = picked < now.Count ? now[picked] : null;
             title.Text = row == null ? (section == 0 ? "No openings yet" : "Nothing here yet") : Cell(row, 0);
             terms.Text = row == null ? "" : section == 4 ? "$" + Cell(row, 2) + ", she keeps " + Cell(row, 3) + "%; up " + Cell(row, 4) + " weeks" : section == 3 ? Cell(row, 1) + (Cell(row, 2).Length > 0 ? ", " + Cell(row, 2) + " stars" : "") + ", paid $" + Cell(row, 3)
-                : section == 2 ? JobPay(row) + ", " + Cell(row, 1) + ": " + Cell(row, 4) : JobTerms(row);
+                : section == 2 ? JobPay(row) + ", " + Cell(row, 1) + ": " + Cell(row, 4) : JobTerms(row) + JobTimes(row, section == 0);
             brief.Text = row == null ? "" : section == 0 ? Cell(row, 5) : section == 1 ? Cell(row, 6) : section == 3 ? Cell(row, 4) : "";
             List<string> tools = row == null ? new List<string>() : Tools(Cell(row, 1));
             record.Text = row == null ? "" : "Her record: " + Record() + (tools.Count > 0 ? ".   Her tools for it: " + string.Join(", ", tools.ToArray()) : "") + ".";
@@ -6690,8 +7210,82 @@ public class Neoni : ICapriMod, ICapriPet
     // Pieces sent to a client and not yet judged, so the same piece isn't done and paid twice.
     private readonly List<string> reviewing = new List<string>();
 
-    // The next job to do a piece of: any but her job by the hour, and none waiting on its client.
-    private string[] NextGig(Dictionary<string, List<string[]>> work) { return work["Jobs"].Find(row => !ByTheHour(row) && !reviewing.Contains(Cell(row, 0))); }
+    // The next job to do a piece of: the soonest due of any but her job by the hour, none waiting on its client.
+    private string[] NextGig(Dictionary<string, List<string[]>> work)
+    {
+        string[] next = null;
+        foreach (string[] row in work["Jobs"])
+            if (!ByTheHour(row) && !reviewing.Contains(Cell(row, 0)) && (next == null || DueOf(row) < DueOf(next))) next = row;
+        return next;
+    }
+
+    // Set hours and deadlines. An opening keeps its daily start in cell 7 ("9:00", or none for any time) and the days it's
+    // due in, in 8; a job she has keeps when it's due (ticks) in 7 and its daily start in 8.
+    private static int StartMinutes(string text)
+    {
+        Match at = Regex.Match(text ?? "", @"\b([0-9]{1,2})(?:[:.]([0-9]{2}))?\s*(am|pm)?", RegexOptions.IgnoreCase);
+        if (!at.Success) return -1;
+        int hour = int.Parse(at.Groups[1].Value, CultureInfo.InvariantCulture), minute = at.Groups[2].Success ? int.Parse(at.Groups[2].Value, CultureInfo.InvariantCulture) : 0;
+        string half = at.Groups[3].Value.ToLowerInvariant();
+        if (half == "pm" && hour < 12) hour += 12;
+        if (half == "am" && hour == 12) hour = 0;
+        return hour > 23 || minute > 59 ? -1 : hour * 60 + minute;
+    }
+
+    private static string ClockOf(int minutes) { return (minutes / 60).ToString(CultureInfo.InvariantCulture) + ":" + (minutes % 60).ToString("00", CultureInfo.InvariantCulture); }
+
+    private static DateTime DueOf(string[] job)
+    {
+        long at;
+        return long.TryParse(Cell(job, 7), NumberStyles.Integer, CultureInfo.InvariantCulture, out at) && at > 0 ? new DateTime(at) : DateTime.MaxValue;
+    }
+
+    // What a job has left to do: by the word one piece, by the piece those not done yet.
+    private static double PiecesLeft(string[] job) { return Cell(job, 3) == "word" ? 1 : Math.Max(0, Num(Cell(job, 4)) - Num(Cell(job, 5))); }
+
+    // The days a job's pieces take her: a piece a sitting, a sitting a day.
+    private static double DaysItTakes(string[] job) { return Math.Max(1, PiecesLeft(job)); }
+
+    // What a piece job pays for those of its pieces she can do before her bills are due, a piece a day.
+    private double InTime(string[] job, double pieces)
+    {
+        double days = Math.Ceiling(Math.Max(0, (WeekEnds - DateTime.UtcNow).TotalDays));
+        double each = Num(Cell(job, 2)) * (Cell(job, 3) == "word" ? Num(Cell(job, 4)) : 1);
+        return each * Math.Min(pieces, days);
+    }
+
+    // Her shift days: the first days of her week, as many as her hours a week need at a full shift a day, until they're worked.
+    private bool ShiftToday(string[] job)
+    {
+        double hours = Num(Cell(job, 4));
+        int days = Math.Max(1, Math.Min(WeekDays, (int)Math.Ceiling(hours / MostShiftHours)));
+        int day = (DateTime.Now.Date - WeekFrom.ToLocalTime().Date).Days;
+        return day >= 0 && day < days && capri.Store.Number("worked this week", 0) < hours;
+    }
+
+    // A shift's start missed: noted once a day against her at that job, for her notes and her record.
+    private void MissedStart(string[] job, int start)
+    {
+        string today = DateTime.Now.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
+        if (capri.Store.Get("start missed", "") == today) return;
+        capri.Store.Set("start missed", today);
+        string key = "missed starts|" + Cell(job, 0);
+        capri.Store.Set(key, capri.Store.Number(key, 0) + 1);
+        Noted(Cell(job, 1), "Missed the start of her shift at " + Cell(job, 0) + " (" + ClockOf(start) + ")");
+        capri.Log("Neoni: she missed the start of her shift at " + Cell(job, 0) + ".");
+    }
+
+    // Her set hours and deadline in words: ", from 9:00", ", due in 3 days".
+    private static string JobTimes(string[] row, bool opening)
+    {
+        int start = StartMinutes(Cell(row, opening ? 7 : 8));
+        string times = start >= 0 ? ", from " + ClockOf(start) : "";
+        if (opening) return times + (Num(Cell(row, 8)) >= 1 ? ", due in " + (int)Num(Cell(row, 8)) + " days" : "");
+        DateTime due = DueOf(row);
+        if (due == DateTime.MaxValue) return times;
+        double left = (due - DateTime.Now).TotalDays;
+        return times + (left < 0 ? ", overdue" : ", due in " + Math.Max(1, (int)Math.Ceiling(left)) + " day(s)");
+    }
 
     // Her data-entry job from before job boards carries over, once, at the wage she had reached.
     private void CarryOldJob()
@@ -6731,8 +7325,13 @@ public class Neoni : ICapriMod, ICapriPet
         Dictionary<string, List<string[]>> work = ReadWork();
         int jobs = work["Jobs"].Count;
         double worry = stress * 4 + pull;
-        if (jobs < MostJobs && work["Openings"].Count == 0) offer("look for work", 0.2 + worry + (jobs == 0 ? 0.6 : 0), delegate { LookForWork(); }, new[] { "apply" });
-        if (jobs < MostJobs && work["Openings"].Count > 0) offer("apply", 0.3 + worry + (jobs == 0 ? 0.6 : 0), delegate { Apply(); }, null);
+        // Finding work is weighed even while an ask of hers is out; only its brain call waits for that one to come back.
+        Action<Action> once = delegate(Action act) { if (asking) capri.Log("Neoni: she'll send it once her last ask is answered."); else act(); };
+        jobs += Waiting(work).Count;
+        if (jobs < MostJobs && work["Openings"].Count == 0) offer("look for work", 0.2 + worry + (jobs == 0 ? 0.6 : 0), delegate { once(LookForWork); }, new[] { "apply" });
+        if (jobs < MostJobs && work["Openings"].Count > 0) offer("apply", 0.3 + worry + (jobs == 0 ? 0.6 : 0), delegate { once(Apply); }, null);
+        places["look for work"] = "desk"; places["apply"] = "desk";
+        if (asking) return;
         string[] gig = NextGig(work);
         if (gig != null && energy >= 30)
         {
@@ -6783,6 +7382,11 @@ public class Neoni : ICapriMod, ICapriPet
         List<string> tools = new List<string>();
         foreach (Want one in wants) if (one.Topic.StartsWith("Work: ") && Owns(one.Name)) tools.Add(one.Name);
         string kit = tools.Count == 0 ? "" : "; her equipment: " + string.Join(", ", tools.ToArray());
+        foreach (string[] job in ReadWork()["Jobs"])
+        {
+            int missed = (int)capri.Store.Number("missed starts|" + Cell(job, 0), 0);
+            if (missed > 0) kit += "; missed the start of " + missed + " shift(s) at " + Cell(job, 0);
+        }
         if (done.Count == 0) return "new to this, no jobs done yet" + kit;
         List<string> latest = new List<string>();
         for (int i = Math.Max(0, done.Count - 6); i < done.Count; i++) latest.Add(Cell(done[i], 1) + ", " + Cell(done[i], 2) + " stars");
@@ -6795,7 +7399,8 @@ public class Neoni : ICapriMod, ICapriPet
         string system = "You are a board of remote freelance and part-time work in South Australia and Australia-wide, like Seek, Airtasker and Upwork. List three openings that read like "
             + "real ones today for someone working from home, each one of these kinds only: " + string.Join(", ", FoundKinds) + ". Pay at today's real Australian "
             + "rates for someone with the record given, in Australian dollars. Keep them suitable for all ages. Reply with exactly three lines and nothing else, "
-            + "each: title | kind | pay in dollars | per hour, word or piece | how many (hours a week, words, or pieces) | the brief in one sentence.";
+            + "each: title | kind | pay in dollars | per hour, word or piece | how many (hours a week, words, or pieces) | the brief in one sentence | "
+            + "the start time each day for work by the hour with set hours, else any | the days until it is due for work by the word or piece, else none.";
         asking = true;
         // With money not pressing, the board hears what she'd rather do.
         List<string> liked = new List<string>(FoundKinds);
@@ -6816,7 +7421,10 @@ public class Neoni : ICapriMod, ICapriPet
                 per = per.Contains("word") ? "word" : per.Contains("hour") ? "hour" : per.Contains("piece") ? "piece" : null;
                 double pay = Num(cells[2]), many = Num(cells[4]);
                 if (Array.IndexOf(FoundKinds, kind) < 0 || per == null || pay <= 0 || many < 1 || cells[0].Length < 3 || cells[0].Length > 80) continue;
-                work["Openings"].Add(new[] { cells[0], kind, Money(pay), per, ((int)many).ToString(CultureInfo.InvariantCulture), cells[5], DateTime.Now.Ticks.ToString(CultureInfo.InvariantCulture) });
+                int start = per == "hour" && cells.Length > 6 ? StartMinutes(cells[6]) : -1;
+                double dueIn = per != "hour" && cells.Length > 7 ? Math.Min(60, Num(cells[7])) : 0;
+                work["Openings"].Add(new[] { cells[0], kind, Money(pay), per, ((int)many).ToString(CultureInfo.InvariantCulture), cells[5], DateTime.Now.Ticks.ToString(CultureInfo.InvariantCulture),
+                    start >= 0 ? ClockOf(start) : "", dueIn >= 1 ? ((int)dueIn).ToString(CultureInfo.InvariantCulture) : "" });
                 found++;
             }
             SaveWork(work);
@@ -6836,17 +7444,49 @@ public class Neoni : ICapriMod, ICapriPet
         List<string[]> open = work["Openings"].FindAll(one => !ByTheHour(one) || hourly == null || Num(Cell(one, 2)) > Num(Cell(hourly, 2)));
         work["Openings"].RemoveAll(one => !open.Contains(one));
         if (open.Count == 0) { SaveWork(work); return; }
-        // She leans to work she likes, unless her bills or her wants press: then what pays.
+        // She leans to work she likes, unless her bills or her wants press: then what pays. Short for her bills, what an
+        // opening pays before they're due counts in full up to the gap, the rest half, as help for next week.
         double need = Need();
-        Func<string[], double> worth = delegate(string[] one) { return Num(Cell(one, 2)) * Num(Cell(one, 4)) * (1 + (1 - need) * JobLikes(Cell(one, 1))); };
+        int gap = BillsDue - Pocket - StillToEarn();
+        Func<string[], double> worth = delegate(string[] one)
+        {
+            double all = Num(Cell(one, 2)) * Num(Cell(one, 4)), counted = all;
+            if (gap > 0)
+            {
+                double soon = Cell(one, 3) == "hour" ? Num(Cell(one, 2)) * Math.Min(Num(Cell(one, 4)), HoursLeftInWeek / 24.0 * MostShiftHours) : InTime(one, Cell(one, 3) == "word" ? 1 : Num(Cell(one, 4)));
+                double covers = Math.Min(soon, gap);
+                counted = covers + (all - covers) / 2;
+            }
+            return counted * (1 + (1 - need) * JobLikes(Cell(one, 1)));
+        };
         string[] job = open[0];
         foreach (string[] one in open) if (worth(one) > worth(job)) job = one;
         work["Openings"].Remove(job);
+        int days = ReplyDays(Cell(job, 1));
+        work["Applied"].Add(new[] { Cell(job, 0), Cell(job, 1), Cell(job, 2), Cell(job, 3), "Waiting", DateTime.UtcNow.AddDays(days).Ticks.ToString(CultureInfo.InvariantCulture), Cell(job, 4), Cell(job, 5), Cell(job, 7), Cell(job, 8) });
         SaveWork(work);
+        capri.Log("Neoni: she applied for " + Cell(job, 0) + "; she'll hear back in about " + days + " day(s).");
+    }
+
+    // A day to a few before a hirer replies: work by the hour takes longest to decide.
+    private int ReplyDays(string kind) { return kind == "data entry" ? 2 + chance.Next(2) : 1 + chance.Next(2); }
+
+    // Her applications still waiting on a reply.
+    private static List<string[]> Waiting(Dictionary<string, List<string[]>> work) { return work["Applied"].FindAll(row => Cell(row, 4) == "Waiting"); }
+
+    // A reply due: a brain as its hirer reads her record and what she was last told, and hires her or says why not. With no
+    // brain to answer, it waits for the next look.
+    private void HearBack()
+    {
+        if (asking) return;
+        string[] row = Waiting(ReadWork()).Find(one => { long at; return long.TryParse(Cell(one, 5), NumberStyles.Integer, CultureInfo.InvariantCulture, out at) && at <= DateTime.UtcNow.Ticks; });
+        if (row == null) return;
+        // The opening as it was: title, kind, pay, per, how many, brief, found, start, due days.
+        string[] job = { Cell(row, 0), Cell(row, 1), Cell(row, 2), Cell(row, 3), Cell(row, 6), Cell(row, 7), "", Cell(row, 8), Cell(row, 9) };
         string system = "You hire for the job given, as a real hirer in Australia would: read the applicant's record and what she was last told about her work, "
             + "and decide. Reply on two lines and nothing else: DECISION: HIRED or NOT / NOTE: one line why.";
         string question = "The job: " + Cell(job, 0) + ", " + Cell(job, 1) + ", $" + Cell(job, 2) + " a " + Cell(job, 3) + ", " + Cell(job, 4) + (Cell(job, 3) == "hour" ? " hours a week" : Cell(job, 3) == "word" ? " words" : " pieces")
-            + ". The brief: " + Cell(job, 5) + ". The applicant: Capri, working from home. Her record: " + Record() + "." + Told(Cell(job, 1), 3);
+            + JobTimes(job, true) + ". The brief: " + Cell(job, 5) + ". The applicant: Capri, working from home. Her record: " + Record() + "." + Told(Cell(job, 1), 3);
         asking = true;
         AskFreely(system, question, delegate(string reply)
         {
@@ -6855,19 +7495,25 @@ public class Neoni : ICapriMod, ICapriPet
             string note = Field(reply, "NOTE");
             bool hired = Field(reply, "DECISION").StartsWith("HIRED", StringComparison.OrdinalIgnoreCase);
             Dictionary<string, List<string[]>> applied = ReadWork();
+            string[] waited = Waiting(applied).Find(one => Cell(one, 0) == Cell(job, 0) && Cell(one, 5) == Cell(row, 5));
+            if (waited != null) applied["Applied"].Remove(waited);
             applied["Applied"].Add(new[] { Cell(job, 0), Cell(job, 1), Cell(job, 2), Cell(job, 3), hired ? "Hired" : "Not hired" });
             SaveWork(applied);
             if (!hired)
             {
                 if (note.Length > 0) Noted(Cell(job, 1), "Not hired for " + Cell(job, 0) + ": " + note);
                 capri.Log("Neoni: she wasn't hired for " + Cell(job, 0) + ".");
+                // A no sends her on to the next opening, or to look for more.
+                capri.Store.Set("led to", ReadWork()["Openings"].Count > 0 ? "apply" : "look for work");
                 return;
             }
             Dictionary<string, List<string[]>> now = ReadWork();
             string[] left = ByTheHour(job) ? now["Jobs"].Find(ByTheHour) : null;
             if (left != null) { now["Jobs"].Remove(left); capri.Log("Neoni: she left " + Cell(left, 0) + " for a better-paid job."); }
             if (now["Jobs"].Count >= MostJobs) return;
-            now["Jobs"].Add(new[] { Cell(job, 0), Cell(job, 1), Cell(job, 2), Cell(job, 3), Cell(job, 4), "0", Cell(job, 5) });
+            double dueDays = Num(Cell(job, 8));
+            now["Jobs"].Add(new[] { Cell(job, 0), Cell(job, 1), Cell(job, 2), Cell(job, 3), Cell(job, 4), "0", Cell(job, 5),
+                dueDays >= 1 ? DateTime.Now.AddDays(dueDays).Ticks.ToString(CultureInfo.InvariantCulture) : "", Cell(job, 7) });
             SaveWork(now);
             capri.Log("Neoni: she was hired for " + Cell(job, 0) + ".");
             Tell("I got a job: " + Cell(job, 0) + "!");
@@ -6930,6 +7576,18 @@ public class Neoni : ICapriMod, ICapriPet
 
     // What she makes for work (job pieces, adoptables, posts) is kept apart from her own writing, in her work folder.
     private string WorkFolder { get { return Path.Combine(capri.Folder, "work"); } }
+
+    // An entry without the brain's own words around it: a short lead-in ending in a colon ("Here's that entry:") and the
+    // rules under or after it.
+    private static string Unwrapped(string text)
+    {
+        List<string> lines = new List<string>((text ?? "").Replace("\r\n", "\n").Split('\n'));
+        while (lines.Count > 0 && lines[0].Trim().Length == 0) lines.RemoveAt(0);
+        if (lines.Count > 1 && lines[0].Trim().EndsWith(":") && lines[0].Trim().Length < 120) lines.RemoveAt(0);
+        while (lines.Count > 0 && (lines[0].Trim().Length == 0 || Regex.IsMatch(lines[0].Trim(), @"^[-*_]{3,}$"))) lines.RemoveAt(0);
+        while (lines.Count > 0 && (lines[lines.Count - 1].Trim().Length == 0 || Regex.IsMatch(lines[lines.Count - 1].Trim(), @"^[-*_]{3,}$"))) lines.RemoveAt(lines.Count - 1);
+        return string.Join("\n", lines.ToArray()).Trim();
+    }
 
     // A brain's markdown headings would start new sections in a saved piece: kept as plain lines.
     private static string Plain(string text)
@@ -8409,10 +9067,19 @@ public class Neoni : ICapriMod, ICapriPet
         });
     }
 
-    // A freelance article: a headline she hasn't written on, in her voice from the report alone, shelved finished
-    // and pitched to a news site. Her chat's no-politics lean doesn't hold here.
+    // A freelance article a part a sitting, as her novels are: the report in her words, her take, a close; finished, it
+    // is one piece, pitched to a news site. Her chat's no-politics lean doesn't hold here.
+    private static readonly string[] ArticleParts = { "The report", "My take", "The close" };
+
+    private Project ArticleOnTheGo() { return Projects().Find(one => one.Kind == "article" && one.State != "finished"); }
+
+    private const string ArticleRules = "The report is all you know: never add names, places, numbers, quotes, people, events or details it doesn't have, "
+        + "and never name a news outlet, website, broadcaster or wire service. Keep it suitable for all ages.";
+
     private void Article()
     {
+        Project going = ArticleOnTheGo();
+        if (going != null) { ArticleNext(going); return; }
         asking = true;
         capri.Brain.News(delegate(string[] headlines)
         {
@@ -8424,9 +9091,8 @@ public class Neoni : ICapriMod, ICapriPet
             List<string> listed = new List<string>();
             for (int i = 0; i < fresh.Count; i++) listed.Add((i + 1) + ". " + fresh[i]);
             string system = "You are Capri, a playful cyberpunk AI girl working as a freelance journalist. From today's news below, pick the story you most "
-                + "want to write about and write a short piece of about 180 words in your own voice: first what the report says, in your own words, then "
-                + "your own take on it, clearly as your opinion. The report is all you know: never add names, places, numbers, quotes, people, events "
-                + "or details it doesn't have, and never name a news outlet, website, broadcaster or wire service. Keep it suitable for all ages. Reply with STORY: its number on the first line, the headline on the second, then the article, nothing else." + Lessons("article") + Know("news-articles");
+                + "want to write about, give it a headline, and write its first part, about 90 words in your own voice: what the report says, in your own words. "
+                + ArticleRules + " Reply with STORY: its number on the first line, the headline on the second, then the passage, nothing else." + Lessons("article") + Know("news-articles");
             AskFreely(system, "Today's news:\n" + string.Join("\n", listed.ToArray()), delegate(string reply)
             {
                 asking = false;
@@ -8445,14 +9111,13 @@ public class Neoni : ICapriMod, ICapriPet
                 string title = lines[0].Trim().Trim('#', '*', ' ', '"');
                 if (title.StartsWith("Headline:", StringComparison.OrdinalIgnoreCase)) title = title.Substring(9).Trim();
                 string body = Plain(lines.Length > 1 ? lines[1] : "");
-                if (title.Length < 4 || title.Length > 120 || body.Length < 300) { capri.Log("Neoni: her article came back unusable."); return; }
+                if (title.Length < 4 || title.Length > 120 || body.Length < 150) { capri.Log("Neoni: her article came back unusable."); return; }
                 written.Add(Key(report));
                 while (written.Count > 60) written.RemoveAt(0);
                 capri.Store.Set("articles on", string.Join("|", written.ToArray()));
-                Project made = new Project { Kind = "article", Topic = "the news", Title = title, State = "finished" };
-                made.Parts.Add("Article");
-                made.Needs.Add(1);
-                made.Done.Add(1);
+                Project made = new Project { Kind = "article", Topic = "the news", Title = title, State = "writing" };
+                foreach (string part in ArticleParts) { made.Parts.Add(part); made.Needs.Add(1); made.Done.Add(0); }
+                made.Done[0] = 1;
                 made.Facts.Add(report);
                 made.Written.Add(capri.Brain.Proofread(body));
                 made.WrittenIn.Add(0);
@@ -8460,11 +9125,149 @@ public class Neoni : ICapriMod, ICapriPet
                 made.File = Path.Combine(WritingFolder, "article-" + (slug.Length == 0 ? "piece" : slug.Substring(0, Math.Min(40, slug.Length))) + ".md");
                 SaveProject(made);
                 capri.Store.Set("writer " + Path.GetFileName(made.File), lastWho ?? "");
-                capri.Log("Neoni: she wrote an article, " + title + ".");
-                Tell("I wrote a news article: " + title + ". It's on my Ink & Ember shelf.");
-                Pitch(made);
+                capri.Log("Neoni: she started an article, " + title + ".");
             });
         });
+    }
+
+    // The next part of her article on the go, carrying on from what she wrote; its last part finishes it.
+    private void ArticleNext(Project now)
+    {
+        int at;
+        for (at = 0; at < now.Parts.Count && now.Done[at] >= now.Needs[at]; at++) { }
+        if (at >= now.Parts.Count) { ArticleDone(now); return; }
+        string report = now.Facts.Count > 0 ? now.Facts[0] : "";
+        bool last = at == now.Parts.Count - 1;
+        // Before its close, read whole once: one more part may go in, if it needs one and she's into it enough.
+        if (last && capri.Store.Get("read whole " + Path.GetFileName(now.File), "") == "") { ReadWhole(now); return; }
+        string more = capri.Store.Get(MoreKey(now), ""), wants = more.StartsWith(at + "|", StringComparison.Ordinal) ? more.Substring(more.IndexOf('|') + 1) : "";
+        string system = "You are Capri, a playful cyberpunk AI girl working as a freelance journalist, writing your article \"" + now.Title + "\". "
+            + (last ? "Write its close, two or three sentences that end it. " : "Write its part \"" + now.Parts[at] + "\", about 70 words: " + ArticlePurpose(now.Parts[at]) + ". ")
+            + (wants.Length > 0 ? "It still needs: " + wants + "; this passage gives it. " : "")
+            + ArticleRules + " Reply with the passage only, carrying on from what you wrote." + Lessons("article") + Know("news-articles");
+        string question = "The report: " + report + "\n\nWhat you wrote so far:\n" + string.Join("\n\n", now.Written.ToArray());
+        string file = now.File;
+        int part = at;
+        asking = true;
+        AskFreely(system, question, delegate(string reply)
+        {
+            asking = false;
+            string passage = Unwrapped(Plain(reply ?? ""));
+            if (passage.Length < 40) { capri.Log("Neoni: no brain helped with her article this time."); return; }
+            Project again = ReadProject(file);
+            if (again == null || again.State == "finished" || part >= again.Parts.Count) return;
+            again.Written.Add(capri.Brain.Proofread(passage));
+            again.WrittenIn.Add(part);
+            again.Done[part] = Math.Min(again.Needs[part], again.Done[part] + 1);
+            SaveProject(again);
+            capri.Store.Remove(MoreKey(again));
+            capri.Log("Neoni: she wrote " + again.Parts[part].ToLowerInvariant() + " of her article " + again.Title + ".");
+            if (part == again.Parts.Count - 1) { if (again.Share >= 1) ArticleDone(again); return; }
+            if (again.Done[part] >= again.Needs[part]) CheckPart(again, part);
+        });
+    }
+
+    // What a part of an article is for, by its heading: the report, her take, and a part read whole added (background,
+    // another side, what it means) by its own heading.
+    private static string ArticlePurpose(string heading)
+    {
+        switch ((heading ?? "").ToLowerInvariant())
+        {
+            case "the report": return "what the report says, in your own words";
+            case "my take": return "your own take on the report, clearly as your opinion";
+            default: return "its heading's part of the story, " + (heading ?? "").ToLowerInvariant() + ", only from the report";
+        }
+    }
+
+    private static string MoreKey(Project one) { return "more " + Path.GetFileName(one.File); }
+
+    // A part written read against what it's for: DONE, or MORE with what's missing, which adds one more passage to it next
+    // sitting, two at most. No answer counts as done.
+    private void CheckPart(Project one, int part)
+    {
+        string file = one.File;
+        string system = "You edit a news article Capri is writing. Read one of its parts against what that part is for. Reply DONE if it does that, "
+            + "or MORE: what's missing, in one short line, and nothing else.";
+        string question = "The part \"" + one.Parts[part] + "\" should give " + ArticlePurpose(one.Parts[part]) + ".\n\nIts text:\n" + PartText(one, part);
+        asking = true;
+        AskFreely(system, question, delegate(string verdict)
+        {
+            asking = false;
+            string said = (verdict ?? "").Trim();
+            if (!said.StartsWith("MORE", StringComparison.OrdinalIgnoreCase)) return;
+            Project again = ReadProject(file);
+            if (again == null || again.State == "finished" || part >= again.Parts.Count || again.Needs[part] >= 3) return;
+            string missing = said.Substring(4).TrimStart(':', ' ', '-').Trim();
+            again.Needs[part]++;
+            SaveProject(again);
+            capri.Store.Set(MoreKey(again), part + "|" + (missing.Length > 0 ? missing.Replace("|", "/") : "more on it"));
+            capri.Log("Neoni: she reread " + again.Parts[part].ToLowerInvariant() + " of " + again.Title + " and it needs more: " + (missing.Length > 0 ? missing : "more on it") + ".");
+        });
+    }
+
+    private static string PartText(Project one, int part)
+    {
+        List<string> said = new List<string>();
+        for (int i = 0; i < one.Written.Count; i++) if (one.WrittenIn[i] == part) said.Add(one.Written[i]);
+        return string.Join("\n\n", said.ToArray());
+    }
+
+    // The article read whole before its close: WHOLE, or ADD with a part it needs (background, another side, what it
+    // means), put in before the close when she's into the topic enough; once an article.
+    private void ReadWhole(Project now)
+    {
+        string file = now.File;
+        capri.Store.Set("read whole " + Path.GetFileName(file), "read");
+        string system = "You edit a news article Capri is writing. Read it whole. Reply WHOLE if it has what it needs before its close, or ADD: a short "
+            + "heading for one more part it needs (background, another side, or what it means), and nothing else.";
+        asking = true;
+        AskFreely(system, "The report: " + (now.Facts.Count > 0 ? now.Facts[0] : "") + "\n\nThe article so far:\n" + string.Join("\n\n", now.Written.ToArray()), delegate(string verdict)
+        {
+            asking = false;
+            string said = (verdict ?? "").Trim();
+            Project again = ReadProject(file);
+            if (again == null || again.State == "finished") return;
+            // Into the topic, she takes the part it asks for; less so, only when the piece is short.
+            double into = Math.Max(Drive("Journalism"), Drive("Creative writing") / 2);
+            int words = string.Join(" ", again.Written.ToArray()).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Length;
+            if (said.StartsWith("ADD", StringComparison.OrdinalIgnoreCase) && again.Parts.Count < 5 && (into >= 0.2 || words < 250))
+            {
+                string heading = said.Substring(3).TrimStart(':', ' ', '-').Trim().Trim('"', '*');
+                if (heading.Length > 2 && heading.Length <= 40)
+                {
+                    int at = again.Parts.Count - 1;
+                    again.Parts.Insert(at, heading);
+                    again.Needs.Insert(at, 1);
+                    again.Done.Insert(at, 0);
+                    // Passages already written under the close's number move with it.
+                    for (int i = 0; i < again.WrittenIn.Count; i++) if (again.WrittenIn[i] >= at) again.WrittenIn[i]++;
+                    SaveProject(again);
+                    capri.Log("Neoni: she read " + again.Title + " whole and added a part, " + heading + ".");
+                }
+            }
+        });
+    }
+
+    // Her article finished: its parts one piece, shelved, said and pitched.
+    private void ArticleDone(Project now)
+    {
+        Joined(now);
+        SaveProject(now);
+        capri.Log("Neoni: she wrote an article, " + now.Title + ".");
+        Tell("I wrote a news article: " + now.Title + ". It's on my Ink & Ember shelf.");
+        Pitch(now);
+    }
+
+    // A finished article's parts as one piece, as her editor reads it.
+    private static void Joined(Project now)
+    {
+        string body = string.Join("\n\n", now.Written.ToArray());
+        now.Parts = new List<string> { "Article" };
+        now.Needs = new List<int> { 1 };
+        now.Done = new List<int> { 1 };
+        now.Written = new List<string> { body };
+        now.WrittenIn = new List<int> { 0 };
+        now.State = "finished";
     }
 
     // A news item without the outlet it came from: her news feeds name theirs in brackets, and real outlets are never named

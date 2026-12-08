@@ -1,0 +1,207 @@
+// capri-mod: 1
+// id: grammar
+// name: Grammar
+// version: 1.0.2
+// author: Yuno
+// description: Tidies the lines she builds, and checks your writing when you ask. Everything stays on this PC.
+// permissions: chat, tools
+// requires: api 3
+
+
+// Mends what her joined lines break (a capital mid-sentence, doubled punctuation, a space before a comma, "a" before a
+// vowel, a doubled word), on this PC with rules only.
+// Its tool checks your writing too. Delete the file to stop it; mend: 0 in grammar.txt keeps only the tool.
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using System.Text.RegularExpressions;
+using CapriDesktop;
+
+public class GrammarMod : ICapriMod
+{
+    private ICapriHost capri;
+    private bool mending = true;
+    private string settingsPath;
+
+    public void Start(ICapriHost host)
+    {
+        capri = host;
+        Settings();
+        capri.Chat.Replying += Tidy;
+        capri.Brain.AddTool("check_writing",
+            "Check a piece of writing and say what is wrong with it. Use it when they ask you to check, proofread, "
+            + "look over or fix the grammar of something, and put what they want checked in text. It only reads and "
+            + "answers: it changes nothing they have written and sends nothing anywhere.",
+            "{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\",\"description\":\"The writing to check\"}},\"required\":[\"text\"]}",
+            Check);
+        capri.Log("Grammar: on, mending " + (mending ? "her lines and" : "nothing but") + " whatever you ask it to check.");
+    }
+
+    // Nothing spoken is for this mod: it is asked for through her tool, or it says nothing at all.
+    public bool Heard(string words) { return false; }
+
+    public void Stop()
+    {
+        if (capri == null) return;
+        capri.Chat.Replying -= Tidy;
+        capri.Brain.RemoveTool("check_writing");
+    }
+
+    // Her own lines, on the way out. Only her words: what they typed is theirs and is never touched.
+    private void Tidy(CapriMessage said)
+    {
+        if (!mending || said == null || string.IsNullOrEmpty(said.Text)) return;
+        try { said.Text = Mend(said.Text); }
+        catch (Exception) { }
+    }
+
+    private string Check(string asked)
+    {
+        string text = Field(asked, "text");
+        if (string.IsNullOrWhiteSpace(text)) return "Give me something to read first.";
+        List<string> found;
+        string mended = Mend(text, out found);
+        if (found.Count == 0) return "Read it. Nothing wrong with it.";
+        string list = found.Count == 1 ? found[0]
+            : string.Join(", ", found.GetRange(0, found.Count - 1).ToArray()) + " and " + found[found.Count - 1];
+        return (found.Count == 1 ? "One thing: " : found.Count + " things: ") + list + ".\n" + mended;
+    }
+
+    // The tool's argument, without pulling in a JSON library for one field.
+    private static string Field(string asked, string name)
+    {
+        if (string.IsNullOrEmpty(asked)) return null;
+        Match found = Regex.Match(asked, "\"" + name + "\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
+        if (!found.Success) return asked.Trim().StartsWith("{") ? null : asked;
+        return Regex.Unescape(found.Groups[1].Value);
+    }
+
+    private void Settings()
+    {
+        try
+        {
+            settingsPath = Path.Combine(capri.Folder, "grammar.txt");
+            if (!File.Exists(settingsPath))
+            {
+                File.WriteAllText(settingsPath,
+                    "# Grammar" + Environment.NewLine + Environment.NewLine
+                    + "# mend: 1 tidies the lines she builds as she says them. 0 leaves them exactly as they are" + Environment.NewLine
+                    + "# and keeps the checking tool, which only ever reads what you hand it." + Environment.NewLine + Environment.NewLine
+                    + "mend: 1" + Environment.NewLine, new UTF8Encoding(false));
+                return;
+            }
+            foreach (string raw in File.ReadAllLines(settingsPath))
+            {
+                string one = (raw ?? "").Trim();
+                if (one.StartsWith("#") || one.IndexOf(':') <= 0) continue;
+                if (one.Substring(0, one.IndexOf(':')).Trim().Equals("mend", StringComparison.OrdinalIgnoreCase))
+                    mending = one.Substring(one.IndexOf(':') + 1).Trim() != "0";
+            }
+        }
+        catch (Exception) { }
+    }
+
+    // ----- the rules, which are the whole of it -----
+    // Kept in this file so the mod runs on any build with the mod API.
+
+    private static string Mend(string said)
+    {
+        List<string> found;
+        return Mend(said, out found);
+    }
+
+    private static string Mend(string said, out List<string> found)
+    {
+        found = new List<string>();
+        if (string.IsNullOrEmpty(said)) return said;
+        string was = said;
+
+        said = Note(found, "a space before punctuation", was, Regex.Replace(said, @"[ \t]+([,.;:!?])", "$1"));
+        was = said;
+        said = Note(found, "a double space", was, Regex.Replace(said, @"(?<=\S)[ \t]{2,}(?=\S)", " "));
+        was = said;
+        said = Note(found, "doubled punctuation", was, Doubled(said));
+        was = said;
+        said = Note(found, "a line ending in a comma", was, Regex.Replace(said, @"[,;]+\s*$", "."));
+        was = said;
+        said = Note(found, "a capital mid-sentence", was, Lowered(said));
+        was = said;
+        said = Note(found, "a word said twice", was, Regex.Replace(said, @"(?<![\p{L}'])(\p{L}{1,12})([ \t]+)\1(?![\p{L}'])", "$1", RegexOptions.IgnoreCase));
+        was = said;
+        said = Note(found, "a or an", was, Articles(said));
+        was = said;
+        said = Note(found, "no space after a comma", was, Regex.Replace(said, @"(?<![\d\p{L}]\.[\p{L}\d]{0,6})([,;])(?=\p{L})", "$1 "));
+        was = said;
+        said = Note(found, "no space after a full stop", was, Regex.Replace(said, @"(?<!\p{Lu})(?<!\d)\.(?=\p{Lu}\p{Ll})", ". "));
+        was = said;
+        said = Note(found, "a sentence not starting with a capital", was,
+            Regex.Replace(said, @"(?<=[.!?][ \t]+)(\p{Ll})", delegate(Match one) { return one.Value.ToUpperInvariant(); }));
+        was = said;
+        said = Note(found, "a lower case I", was, Regex.Replace(said, @"(?<![\p{L}'])i(?=[ \t]|'\p{L})", "I"));
+        return said;
+    }
+
+    private static string Note(List<string> found, string what, string was, string now)
+    {
+        if (!string.Equals(was, now, StringComparison.Ordinal) && !found.Contains(what)) found.Add(what);
+        return now;
+    }
+
+    private static string Doubled(string said)
+    {
+        string kept = said.Replace("...", "\u0001").Replace("?!", "\u0002").Replace("!?", "\u0003");
+        kept = Regex.Replace(kept, @"([,.;:!?])[ \t]*([,.;:!?])+", "$1");
+        return kept.Replace("\u0001", "...").Replace("\u0002", "?!").Replace("\u0003", "!?");
+    }
+
+    private static string Lowered(string said)
+    {
+        return Regex.Replace(said, @"(?<=[,;:][ \t]+)(\p{Lu}\p{Ll}+)", delegate(Match found)
+        {
+            string word = found.Groups[1].Value;
+            return Proper(word) ? word : char.ToLowerInvariant(word[0]) + word.Substring(1);
+        });
+    }
+
+    private static readonly string[] Known =
+    {
+        "choom", "chooms", "gonk", "gonks", "preem", "nova", "delta", "flatline", "braindance", "ripperdoc",
+        "netrunner", "edgerunner", "corpo", "chrome", "chromed", "eddies", "solo", "nomad", "arasaka",
+        "militech", "kiroshi", "scav", "scavs", "borg", "cyberpsycho", "merc", "capri", "night",
+        "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+        "january", "february", "march", "april", "june", "july", "august", "september", "october",
+        "november", "december", "windows", "discord", "twitch", "spotify", "steam", "youtube", "chrome",
+        "firefox", "google", "ollama"
+    };
+
+    private static bool Proper(string word)
+    {
+        if (string.IsNullOrEmpty(word)) return true;
+        if (word == "I" || word.StartsWith("I'", StringComparison.Ordinal)) return true;
+        if (word.Length > 1 && word == word.ToUpperInvariant()) return true;
+        string plain = word.ToLowerInvariant();
+        foreach (string known in Known) if (plain == known) return true;
+        return false;
+    }
+
+    private static readonly string[] SoundsVowel = { "hour", "honest", "honour", "honor", "heir" };
+    private static readonly string[] SoundsConsonant = { "user", "university", "unicorn", "uniform", "union", "unique", "european", "one", "once", "useful" };
+
+    private static string Articles(string said)
+    {
+        return Regex.Replace(said, @"(?<![\p{L}'])(a|an|A|An)([ \t]+)(\p{L}[\p{L}'-]*)", delegate(Match found)
+        {
+            string article = found.Groups[1].Value, gap = found.Groups[2].Value, word = found.Groups[3].Value;
+            string plain = word.ToLowerInvariant();
+            bool vowel = "aeiou".IndexOf(plain[0]) >= 0;
+            foreach (string odd in SoundsVowel) if (plain == odd || plain.StartsWith(odd, StringComparison.Ordinal)) vowel = true;
+            foreach (string odd in SoundsConsonant) if (plain == odd || plain.StartsWith(odd, StringComparison.Ordinal)) vowel = false;
+            bool upper = char.IsUpper(article[0]);
+            string want = vowel ? "an" : "a";
+            if (string.Equals(article, want, StringComparison.OrdinalIgnoreCase)) return found.Value;
+            return (upper ? char.ToUpperInvariant(want[0]) + want.Substring(1) : want) + gap + word;
+        });
+    }
+}

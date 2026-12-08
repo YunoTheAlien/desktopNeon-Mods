@@ -1,0 +1,729 @@
+// capri-mod: 1
+// id: mapmaker
+// name: MapMaker
+// version: 0.1.0
+// author: Yuno
+// description: Top-down maps painted and built by hand: grounds, walls with openings, pieces placed, turned, mirrored and flipped, in four layers. Its own page, made only of its own files.
+// permissions: web
+// requires: api 24
+// kind: app
+// section: fun
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using CapriDesktop;
+
+// The map lives here, not on the page: the page shows it and sends what was done, and Neoni's calls change the same map,
+// page open or not. Each change is kept, so undo and redo step through them, and saved as it lands.
+public class MapMaker : ICapriMod
+{
+    private ICapriHost capri;
+    private Library library;
+    private Map map;
+    private readonly List<string> undo = new List<string>(), redo = new List<string>();
+    private const int MostUndo = 100, MostSide = 256;
+    private static readonly string[] Layers = { "above", "things", "roads", "ground" };
+
+    public void Start(ICapriHost host)
+    {
+        capri = host;
+        Fresh();
+        map = Open(LastMap()) ?? Map.Fresh("Millbrook", 24, 16, library);
+        capri.Mainframe.AddTile("MapMaker", "house", delegate { capri.Web.Open("MapMaker", "index.html", FromPage); });
+        capri.Mods.Received += delegate(string from, string topic, string data) { Asked(from, topic, data); };
+    }
+
+    public bool Heard(string words) { return false; }
+
+    public void Stop() { Save(); }
+
+    // The library from the page's library.json, read again while it is empty: installed from the directory, the mod
+    // starts before its page is unpacked.
+    private void Fresh()
+    {
+        if (library == null || library.Empty) library = Library.Read(Path.Combine(capri.Folder, "web", "library", "library.json"));
+    }
+
+    // ---------- the page ----------
+
+    private void FromPage(string json)
+    {
+        Fresh();
+        Dictionary<string, object> said = Json.Parse(json) as Dictionary<string, object>;
+        if (said == null) return;
+        if (said.ContainsKey("ready")) { Show(); return; }
+        if (said.ContainsKey("undo")) { Step(undo, redo); return; }
+        if (said.ContainsKey("redo")) { Step(redo, undo); return; }
+        if (said.ContainsKey("save")) { Save(); Show(); return; }
+        if (said.ContainsKey("open")) { Map opened = Open(Json.Text(said, "open")); if (opened != null) { map = opened; undo.Clear(); redo.Clear(); } Show(); return; }
+        if (said.ContainsKey("new")) { Keep(); map = Map.Fresh(Unique(Json.Text(said, "new")), Json.Int(said, "cols", 24), Json.Int(said, "rows", 16), library); undo.Clear(); redo.Clear(); Save(); Show(); return; }
+        if (said.ContainsKey("rename")) { Keep(); Rename(Json.Text(said, "rename")); Show(); return; }
+        List<object> ops = said.ContainsKey("ops") ? said["ops"] as List<object> : null;
+        if (ops != null) { Apply(ops, "you"); Show(); }
+    }
+
+    // The map, the maps there are, and whether undo and redo have anything, to the page.
+    private void Show()
+    {
+        if (!capri.Web.IsOpen) return;
+        StringBuilder text = new StringBuilder("{\"map\":");
+        text.Append(map.Write());
+        text.Append(",\"maps\":").Append(Json.Write(new List<object>(Maps().ToArray())));
+        text.Append(",\"undo\":").Append(undo.Count > 0 ? "true" : "false");
+        text.Append(",\"redo\":").Append(redo.Count > 0 ? "true" : "false");
+        text.Append(",\"saved\":true}");
+        capri.Web.Send(text.ToString());
+    }
+
+    // ---------- Neoni and other mods ----------
+
+    // "mapmaker do" with {"ops":[...]} changes the map as the page would; "mapmaker look" answers with it. Either way
+    // the answer goes back as "mapmaker map".
+    private void Asked(string from, string topic, string data)
+    {
+        if (topic != "mapmaker do" && topic != "mapmaker look") return;
+        Fresh();
+        string answer;
+        if (topic == "mapmaker do")
+        {
+            Dictionary<string, object> said = Json.Parse(data) as Dictionary<string, object>;
+            List<object> ops = said != null && said.ContainsKey("ops") ? said["ops"] as List<object> : null;
+            int done = ops == null ? 0 : Apply(ops, from);
+            Show();
+            answer = "{\"done\":" + done + ",\"map\":" + map.Write() + "}";
+        }
+        else answer = "{\"map\":" + map.Write() + ",\"library\":" + library.Names() + "}";
+        capri.Mods.SendTo(from, "mapmaker map", answer);
+    }
+
+    // ---------- changes ----------
+
+    private int Apply(List<object> ops, string who)
+    {
+        Keep();
+        int done = 0;
+        foreach (object one in ops)
+        {
+            Dictionary<string, object> op = one as Dictionary<string, object>;
+            if (op == null || !Do(op)) continue;
+            done++;
+            if (Json.Text(op, "item").Length > 0) map.Used(Json.Text(op, "item"));
+        }
+        if (done == 0) { undo.RemoveAt(undo.Count - 1); return 0; }
+        redo.Clear();
+        Save();
+        if (who != "you") capri.Log("MapMaker: " + who + " made " + done + " change(s) to " + map.Name + ".");
+        return done;
+    }
+
+    private bool Do(Dictionary<string, object> op)
+    {
+        string kind = Json.Text(op, "op"), layer = Json.Text(op, "layer"), item = Json.Text(op, "item");
+        int x = Json.Int(op, "x", -1), y = Json.Int(op, "y", -1), id = Json.Int(op, "id", -1);
+        switch (kind)
+        {
+            case "paint":
+            {
+                string[] cells = layer == "roads" ? map.Roads : map.Ground;
+                if (item.Length > 0 && !library.IsGround(item)) return false;
+                if (item.Length == 0 && layer != "roads") item = library.FirstGround;
+                bool any = false;
+                foreach (int[] at in Json.Cells(op)) if (map.Inside(at[0], at[1])) { cells[at[1] * map.Cols + at[0]] = item; any = true; }
+                return any;
+            }
+            case "fill":
+            {
+                string[] cells = layer == "roads" ? map.Roads : map.Ground;
+                if (!map.Inside(x, y) || item.Length > 0 && !library.IsGround(item)) return false;
+                return map.Fill(cells, x, y, item);
+            }
+            case "wall":
+            {
+                if (!library.IsWall(item)) return false;
+                bool any = false;
+                foreach (int[] at in Json.Cells(op)) any |= map.Wall(item, at[0], at[1]);
+                return any;
+            }
+            case "unwall":
+            {
+                bool any = false;
+                foreach (int[] at in Json.Cells(op)) any |= map.Unwall(at[0], at[1]);
+                return any;
+            }
+            case "door":
+                return map.Door(x, y, Json.Text(op, "side"));
+            case "place":
+            {
+                Size size = library.SizeOf(item);
+                if (size == null || !map.Inside(x, y)) return false;
+                Piece piece = new Piece { Id = map.NextId++, Item = item, X = x, Y = y, Turn = Turn(Json.Int(op, "turn", 0)), Mirror = Json.Bool(op, "mirror"), Flip = Json.Bool(op, "flip") };
+                (layer == "above" ? map.Above : map.Things).Add(piece);
+                return true;
+            }
+            case "move":
+            {
+                Piece piece = map.Find(id);
+                if (piece == null || !map.Inside(x, y)) return false;
+                piece.X = x; piece.Y = y;
+                if (op.ContainsKey("turn")) piece.Turn = Turn(Json.Int(op, "turn", 0));
+                if (op.ContainsKey("mirror")) piece.Mirror = Json.Bool(op, "mirror");
+                if (op.ContainsKey("flip")) piece.Flip = Json.Bool(op, "flip");
+                return true;
+            }
+            case "turn": { Piece piece = map.Find(id); if (piece == null) return false; piece.Turn = Turn(piece.Turn + 90); return true; }
+            case "mirror": { Piece piece = map.Find(id); if (piece == null) return false; piece.Mirror = !piece.Mirror; return true; }
+            case "flip": { Piece piece = map.Find(id); if (piece == null) return false; piece.Flip = !piece.Flip; return true; }
+            case "remove": return map.Remove(id);
+            case "clear":
+            {
+                if (!map.Inside(x, y)) return false;
+                if (layer == "things" || layer == "above")
+                {
+                    Piece top = map.At(layer == "above" ? map.Above : map.Things, x, y, library);
+                    return top != null && map.Remove(top.Id);
+                }
+                if (layer == "roads")
+                {
+                    bool walled = map.Unwall(x, y);
+                    if (map.Roads[y * map.Cols + x].Length == 0) return walled;
+                    map.Roads[y * map.Cols + x] = "";
+                    return true;
+                }
+                if (map.Ground[y * map.Cols + x] == library.FirstGround) return false;
+                map.Ground[y * map.Cols + x] = library.FirstGround;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static int Turn(int degrees) { return ((degrees / 90 % 4) + 4) % 4 * 90; }
+
+    // ---------- undo, saving and the maps there are ----------
+
+    private void Keep()
+    {
+        undo.Add(map.Write());
+        if (undo.Count > MostUndo) undo.RemoveAt(0);
+    }
+
+    private void Step(List<string> from, List<string> to)
+    {
+        if (from.Count == 0) { Show(); return; }
+        to.Add(map.Write());
+        Map back = Map.Read(Json.Parse(from[from.Count - 1]) as Dictionary<string, object>, library);
+        from.RemoveAt(from.Count - 1);
+        if (back != null) { back.Name = map.Name; map = back; Save(); }
+        Show();
+    }
+
+    private string MapsFolder { get { string folder = Path.Combine(capri.Folder, "maps"); Directory.CreateDirectory(folder); return folder; } }
+
+    private static string FileName(string name)
+    {
+        StringBuilder clean = new StringBuilder();
+        foreach (char c in (name ?? "").Trim()) clean.Append(char.IsLetterOrDigit(c) || c == ' ' || c == '-' || c == '_' ? c : '-');
+        string named = clean.ToString().Trim();
+        return named.Length == 0 ? "map" : named.Length > 60 ? named.Substring(0, 60) : named;
+    }
+
+    private void Save()
+    {
+        if (map == null) return;
+        try
+        {
+            File.WriteAllText(Path.Combine(MapsFolder, FileName(map.Name) + ".json"), map.Write(), new UTF8Encoding(false));
+            File.WriteAllText(Path.Combine(capri.Folder, "last-map.txt"), map.Name);
+        }
+        catch (IOException error) { capri.Log("MapMaker: " + map.Name + " couldn't be saved: " + error.Message); }
+    }
+
+    private string LastMap()
+    {
+        string last = Path.Combine(capri.Folder, "last-map.txt");
+        return File.Exists(last) ? File.ReadAllText(last).Trim() : null;
+    }
+
+    private Map Open(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return null;
+        string file = Path.Combine(MapsFolder, FileName(name) + ".json");
+        if (!File.Exists(file)) return null;
+        try { return Map.Read(Json.Parse(File.ReadAllText(file)) as Dictionary<string, object>, library); }
+        catch (Exception error) { capri.Log("MapMaker: " + name + " couldn't be read: " + error.Message); return null; }
+    }
+
+    private List<string> Maps()
+    {
+        List<string> names = new List<string>();
+        foreach (string file in Directory.GetFiles(MapsFolder, "*.json")) names.Add(Path.GetFileNameWithoutExtension(file));
+        names.Sort(StringComparer.OrdinalIgnoreCase);
+        return names;
+    }
+
+    private string Unique(string wanted)
+    {
+        string name = FileName(string.IsNullOrWhiteSpace(wanted) ? "New map" : wanted), tried = name;
+        for (int n = 2; File.Exists(Path.Combine(MapsFolder, tried + ".json")); n++) tried = name + " " + n;
+        return tried;
+    }
+
+    private void Rename(string wanted)
+    {
+        string name = FileName(wanted);
+        if (name == FileName(map.Name)) { map.Name = wanted.Trim(); Save(); return; }
+        string old = Path.Combine(MapsFolder, FileName(map.Name) + ".json");
+        map.Name = Unique(name);
+        Save();
+        if (File.Exists(old)) File.Delete(old);
+    }
+
+    // ---------- the map ----------
+
+    private sealed class Size { public int W, H; }
+
+    private sealed class Piece
+    {
+        public int Id, X, Y, Turn;
+        public string Item;
+        public bool Mirror, Flip;
+    }
+
+    private sealed class Map
+    {
+        public string Name;
+        public int Cols, Rows, NextId = 1;
+        public string[] Ground, Roads;
+        // Each wall set's cells, and the opening a cell has on one of its walled sides.
+        public Dictionary<string, HashSet<int>> Walls = new Dictionary<string, HashSet<int>>();
+        public Dictionary<int, string> Doors = new Dictionary<int, string>();
+        public List<Piece> Things = new List<Piece>(), Above = new List<Piece>();
+        public List<string> Recents = new List<string>();
+
+        public static Map Fresh(string name, int cols, int rows, Library library)
+        {
+            Map map = new Map { Name = name, Cols = Math.Max(4, Math.Min(MostSide, cols)), Rows = Math.Max(4, Math.Min(MostSide, rows)) };
+            map.Ground = new string[map.Cols * map.Rows];
+            map.Roads = new string[map.Cols * map.Rows];
+            for (int i = 0; i < map.Ground.Length; i++) { map.Ground[i] = library.FirstGround; map.Roads[i] = ""; }
+            return map;
+        }
+
+        public bool Inside(int x, int y) { return x >= 0 && y >= 0 && x < Cols && y < Rows; }
+
+        public bool Fill(string[] cells, int x, int y, string item)
+        {
+            string was = cells[y * Cols + x];
+            if (was == item) return false;
+            Stack<int> next = new Stack<int>();
+            next.Push(y * Cols + x);
+            while (next.Count > 0)
+            {
+                int at = next.Pop();
+                if (cells[at] != was) continue;
+                cells[at] = item;
+                int cx = at % Cols, cy = at / Cols;
+                if (cx > 0) next.Push(at - 1);
+                if (cx < Cols - 1) next.Push(at + 1);
+                if (cy > 0) next.Push(at - Cols);
+                if (cy < Rows - 1) next.Push(at + Cols);
+            }
+            return true;
+        }
+
+        // A cell joins a wall set's area (leaving any other); its walls are drawn on the sides its area ends.
+        public bool Wall(string set, int x, int y)
+        {
+            if (!Inside(x, y)) return false;
+            int at = y * Cols + x;
+            HashSet<int> cells;
+            if (Walls.TryGetValue(set, out cells) && cells.Contains(at)) return false;
+            foreach (HashSet<int> other in Walls.Values) other.Remove(at);
+            if (cells == null) Walls[set] = cells = new HashSet<int>();
+            cells.Add(at);
+            return true;
+        }
+
+        public bool Unwall(int x, int y)
+        {
+            if (!Inside(x, y)) return false;
+            int at = y * Cols + x;
+            bool any = false;
+            foreach (HashSet<int> cells in Walls.Values) any |= cells.Remove(at);
+            any |= Doors.Remove(at);
+            return any;
+        }
+
+        // An opening on one walled side of a cell, or none ("").
+        public bool Door(int x, int y, string side)
+        {
+            if (!Inside(x, y)) return false;
+            int at = y * Cols + x;
+            side = (side ?? "").Trim().ToUpperInvariant();
+            if (side.Length == 0) return Doors.Remove(at);
+            if (side != "N" && side != "E" && side != "S" && side != "W") return false;
+            string set = SetOf(at);
+            if (set == null || !Walled(set, x, y, side)) return false;
+            string was;
+            if (Doors.TryGetValue(at, out was) && was == side) { Doors.Remove(at); return true; }
+            Doors[at] = side;
+            return true;
+        }
+
+        public string SetOf(int at)
+        {
+            foreach (KeyValuePair<string, HashSet<int>> one in Walls) if (one.Value.Contains(at)) return one.Key;
+            return null;
+        }
+
+        public bool Walled(string set, int x, int y, string side)
+        {
+            int nx = x + (side == "E" ? 1 : side == "W" ? -1 : 0), ny = y + (side == "S" ? 1 : side == "N" ? -1 : 0);
+            return !Inside(nx, ny) || !Walls[set].Contains(ny * Cols + nx);
+        }
+
+        public Piece Find(int id)
+        {
+            Piece found = Things.Find(p => p.Id == id);
+            return found ?? Above.Find(p => p.Id == id);
+        }
+
+        public bool Remove(int id) { return Things.RemoveAll(p => p.Id == id) + Above.RemoveAll(p => p.Id == id) > 0; }
+
+        // The piece covering a cell, the last laid first.
+        public Piece At(List<Piece> pieces, int x, int y, Library library)
+        {
+            for (int i = pieces.Count - 1; i >= 0; i--)
+            {
+                Piece p = pieces[i];
+                Size size = library.SizeOf(p.Item);
+                if (size == null) continue;
+                int w = p.Turn % 180 == 0 ? size.W : size.H, h = p.Turn % 180 == 0 ? size.H : size.W;
+                if (x >= p.X && x < p.X + w && y >= p.Y && y < p.Y + h) return p;
+            }
+            return null;
+        }
+
+        public void Used(string item)
+        {
+            if (string.IsNullOrWhiteSpace(item)) return;
+            Recents.Remove(item);
+            Recents.Insert(0, item);
+            if (Recents.Count > 27) Recents.RemoveRange(27, Recents.Count - 27);
+        }
+
+        public string Write()
+        {
+            Dictionary<string, object> walls = new Dictionary<string, object>();
+            foreach (KeyValuePair<string, HashSet<int>> one in Walls)
+            {
+                List<object> cells = new List<object>();
+                foreach (int at in one.Value) cells.Add(at);
+                if (cells.Count > 0) walls[one.Key] = cells;
+            }
+            Dictionary<string, object> doors = new Dictionary<string, object>();
+            foreach (KeyValuePair<int, string> one in Doors) doors[one.Key.ToString(CultureInfo.InvariantCulture)] = one.Value;
+            Dictionary<string, object> all = new Dictionary<string, object>();
+            all["name"] = Name;
+            all["cols"] = Cols;
+            all["rows"] = Rows;
+            all["next"] = NextId;
+            all["ground"] = new List<object>(Ground);
+            all["roads"] = new List<object>(Roads);
+            all["walls"] = walls;
+            all["doors"] = doors;
+            all["things"] = Pieces(Things);
+            all["above"] = Pieces(Above);
+            all["recents"] = new List<object>(Recents.ToArray());
+            return Json.Write(all);
+        }
+
+        private static List<object> Pieces(List<Piece> pieces)
+        {
+            List<object> list = new List<object>();
+            foreach (Piece p in pieces)
+            {
+                Dictionary<string, object> one = new Dictionary<string, object>();
+                one["id"] = p.Id; one["item"] = p.Item; one["x"] = p.X; one["y"] = p.Y; one["turn"] = p.Turn; one["mirror"] = p.Mirror; one["flip"] = p.Flip;
+                list.Add(one);
+            }
+            return list;
+        }
+
+        public static Map Read(Dictionary<string, object> all, Library library)
+        {
+            if (all == null) return null;
+            Map map = Fresh(Json.Text(all, "name"), Json.Int(all, "cols", 24), Json.Int(all, "rows", 16), library);
+            if (map.Name.Length == 0) map.Name = "Millbrook";
+            map.NextId = Math.Max(1, Json.Int(all, "next", 1));
+            Cells(all, "ground", map.Ground, library.FirstGround);
+            Cells(all, "roads", map.Roads, "");
+            Dictionary<string, object> walls = all.ContainsKey("walls") ? all["walls"] as Dictionary<string, object> : null;
+            if (walls != null)
+                foreach (KeyValuePair<string, object> one in walls)
+                {
+                    List<object> cells = one.Value as List<object>;
+                    if (cells == null) continue;
+                    HashSet<int> set = new HashSet<int>();
+                    foreach (object at in cells) if (at is double && (int)(double)at >= 0 && (int)(double)at < map.Cols * map.Rows) set.Add((int)(double)at);
+                    map.Walls[one.Key] = set;
+                }
+            Dictionary<string, object> doors = all.ContainsKey("doors") ? all["doors"] as Dictionary<string, object> : null;
+            if (doors != null)
+                foreach (KeyValuePair<string, object> one in doors)
+                {
+                    int at;
+                    if (int.TryParse(one.Key, NumberStyles.Integer, CultureInfo.InvariantCulture, out at) && one.Value is string) map.Doors[at] = (string)one.Value;
+                }
+            ReadPieces(all, "things", map.Things, map);
+            ReadPieces(all, "above", map.Above, map);
+            List<object> recents = all.ContainsKey("recents") ? all["recents"] as List<object> : null;
+            if (recents != null) foreach (object one in recents) if (one is string && map.Recents.Count < 27) map.Recents.Add((string)one);
+            return map;
+        }
+
+        private static void Cells(Dictionary<string, object> all, string key, string[] into, string usual)
+        {
+            List<object> cells = all.ContainsKey(key) ? all[key] as List<object> : null;
+            for (int i = 0; i < into.Length; i++) into[i] = cells != null && i < cells.Count && cells[i] is string ? (string)cells[i] : usual;
+        }
+
+        private static void ReadPieces(Dictionary<string, object> all, string key, List<Piece> into, Map map)
+        {
+            List<object> pieces = all.ContainsKey(key) ? all[key] as List<object> : null;
+            if (pieces == null) return;
+            foreach (object one in pieces)
+            {
+                Dictionary<string, object> p = one as Dictionary<string, object>;
+                if (p == null) continue;
+                Piece piece = new Piece { Id = Json.Int(p, "id", map.NextId), Item = Json.Text(p, "item"), X = Json.Int(p, "x", 0), Y = Json.Int(p, "y", 0), Turn = Turn(Json.Int(p, "turn", 0)), Mirror = Json.Bool(p, "mirror"), Flip = Json.Bool(p, "flip") };
+                map.NextId = Math.Max(map.NextId, piece.Id + 1);
+                into.Add(piece);
+            }
+        }
+    }
+
+    // ---------- the library: what the page's library.json holds ----------
+
+    private sealed class Library
+    {
+        private readonly List<string> grounds = new List<string>(), walls = new List<string>();
+        private readonly Dictionary<string, Size> pieces = new Dictionary<string, Size>();
+
+        public string FirstGround { get { return grounds.Count > 0 ? grounds[0] : "grass"; } }
+        public bool Empty { get { return grounds.Count == 0 && pieces.Count == 0 && walls.Count == 0; } }
+        public bool IsGround(string name) { return grounds.Contains(name); }
+        public bool IsWall(string name) { return walls.Contains(name); }
+        public Size SizeOf(string name) { Size size; return name != null && pieces.TryGetValue(name, out size) ? size : null; }
+
+        public string Names()
+        {
+            Dictionary<string, object> all = new Dictionary<string, object>();
+            all["grounds"] = new List<object>(grounds.ToArray());
+            all["walls"] = new List<object>(walls.ToArray());
+            List<object> sized = new List<object>();
+            foreach (KeyValuePair<string, Size> one in pieces) sized.Add(one.Key + " " + one.Value.W + "x" + one.Value.H);
+            all["pieces"] = sized;
+            return Json.Write(all);
+        }
+
+        public static Library Read(string file)
+        {
+            Library library = new Library();
+            Dictionary<string, object> all = File.Exists(file) ? Json.Parse(File.ReadAllText(file)) as Dictionary<string, object> : null;
+            if (all == null) return library;
+            foreach (Dictionary<string, object> one in Json.Objects(all, "grounds")) library.grounds.Add(Json.Text(one, "name"));
+            foreach (Dictionary<string, object> one in Json.Objects(all, "walls")) library.walls.Add(Json.Text(one, "name"));
+            foreach (Dictionary<string, object> one in Json.Objects(all, "pieces")) library.pieces[Json.Text(one, "name")] = new Size { W = Math.Max(1, Json.Int(one, "w", 1)), H = Math.Max(1, Json.Int(one, "h", 1)) };
+            return library;
+        }
+    }
+
+    // ---------- JSON, read and written: objects, lists, text, numbers, true, false and null ----------
+
+    private static class Json
+    {
+        public static object Parse(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return null;
+            int at = 0;
+            try { object read = Value(text, ref at); return read; }
+            catch (FormatException) { return null; }
+            catch (ArgumentOutOfRangeException) { return null; }
+            catch (IndexOutOfRangeException) { return null; }
+        }
+
+        private static void Skip(string s, ref int at) { while (at < s.Length && char.IsWhiteSpace(s[at])) at++; }
+
+        private static object Value(string s, ref int at)
+        {
+            Skip(s, ref at);
+            char c = s[at];
+            if (c == '{')
+            {
+                Dictionary<string, object> all = new Dictionary<string, object>();
+                at++;
+                Skip(s, ref at);
+                if (s[at] == '}') { at++; return all; }
+                while (true)
+                {
+                    Skip(s, ref at);
+                    string key = Text(s, ref at);
+                    Skip(s, ref at);
+                    if (s[at++] != ':') throw new FormatException();
+                    all[key] = Value(s, ref at);
+                    Skip(s, ref at);
+                    if (s[at] == ',') { at++; continue; }
+                    if (s[at++] == '}') return all;
+                    throw new FormatException();
+                }
+            }
+            if (c == '[')
+            {
+                List<object> list = new List<object>();
+                at++;
+                Skip(s, ref at);
+                if (s[at] == ']') { at++; return list; }
+                while (true)
+                {
+                    list.Add(Value(s, ref at));
+                    Skip(s, ref at);
+                    if (s[at] == ',') { at++; continue; }
+                    if (s[at++] == ']') return list;
+                    throw new FormatException();
+                }
+            }
+            if (c == '"') return Text(s, ref at);
+            if (string.CompareOrdinal(s, at, "true", 0, 4) == 0) { at += 4; return true; }
+            if (string.CompareOrdinal(s, at, "false", 0, 5) == 0) { at += 5; return false; }
+            if (string.CompareOrdinal(s, at, "null", 0, 4) == 0) { at += 4; return null; }
+            int start = at;
+            while (at < s.Length && "+-0123456789.eE".IndexOf(s[at]) >= 0) at++;
+            return double.Parse(s.Substring(start, at - start), NumberStyles.Float, CultureInfo.InvariantCulture);
+        }
+
+        private static string Text(string s, ref int at)
+        {
+            if (s[at++] != '"') throw new FormatException();
+            StringBuilder text = new StringBuilder();
+            while (s[at] != '"')
+            {
+                char c = s[at++];
+                if (c != '\\') { text.Append(c); continue; }
+                char e = s[at++];
+                switch (e)
+                {
+                    case 'n': text.Append('\n'); break;
+                    case 't': text.Append('\t'); break;
+                    case 'r': text.Append('\r'); break;
+                    case 'b': text.Append('\b'); break;
+                    case 'f': text.Append('\f'); break;
+                    case 'u': text.Append((char)int.Parse(s.Substring(at, 4), NumberStyles.HexNumber, CultureInfo.InvariantCulture)); at += 4; break;
+                    default: text.Append(e); break;
+                }
+            }
+            at++;
+            return text.ToString();
+        }
+
+        public static string Write(object value)
+        {
+            StringBuilder text = new StringBuilder();
+            Write(value, text);
+            return text.ToString();
+        }
+
+        private static void Write(object value, StringBuilder text)
+        {
+            if (value == null) { text.Append("null"); return; }
+            if (value is bool) { text.Append((bool)value ? "true" : "false"); return; }
+            if (value is int) { text.Append(((int)value).ToString(CultureInfo.InvariantCulture)); return; }
+            if (value is double) { text.Append(((double)value).ToString("R", CultureInfo.InvariantCulture)); return; }
+            string words = value as string;
+            if (words != null)
+            {
+                text.Append('"');
+                foreach (char c in words)
+                {
+                    if (c == '"' || c == '\\') text.Append('\\').Append(c);
+                    else if (c < ' ') text.Append("\\u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture));
+                    else text.Append(c);
+                }
+                text.Append('"');
+                return;
+            }
+            Dictionary<string, object> all = value as Dictionary<string, object>;
+            if (all != null)
+            {
+                text.Append('{');
+                bool first = true;
+                foreach (KeyValuePair<string, object> one in all)
+                {
+                    if (!first) text.Append(',');
+                    first = false;
+                    Write(one.Key, text);
+                    text.Append(':');
+                    Write(one.Value, text);
+                }
+                text.Append('}');
+                return;
+            }
+            List<object> list = value as List<object>;
+            if (list != null)
+            {
+                text.Append('[');
+                for (int i = 0; i < list.Count; i++) { if (i > 0) text.Append(','); Write(list[i], text); }
+                text.Append(']');
+                return;
+            }
+            Write(value.ToString(), text);
+        }
+
+        public static string Text(Dictionary<string, object> all, string key)
+        {
+            object value;
+            return all != null && all.TryGetValue(key, out value) && value is string ? (string)value : "";
+        }
+
+        public static int Int(Dictionary<string, object> all, string key, int usual)
+        {
+            object value;
+            return all != null && all.TryGetValue(key, out value) && value is double ? (int)Math.Round((double)value) : usual;
+        }
+
+        public static bool Bool(Dictionary<string, object> all, string key)
+        {
+            object value;
+            return all != null && all.TryGetValue(key, out value) && value is bool && (bool)value;
+        }
+
+        public static List<int[]> Cells(Dictionary<string, object> op)
+        {
+            List<int[]> cells = new List<int[]>();
+            List<object> list = op.ContainsKey("cells") ? op["cells"] as List<object> : null;
+            if (list == null)
+            {
+                int x = Int(op, "x", -1), y = Int(op, "y", -1), w = Math.Max(1, Int(op, "w", 1)), h = Math.Max(1, Int(op, "h", 1));
+                if (x >= 0 && y >= 0) for (int dy = 0; dy < h && dy < MostSide; dy++) for (int dx = 0; dx < w && dx < MostSide; dx++) cells.Add(new[] { x + dx, y + dy });
+                return cells;
+            }
+            foreach (object one in list)
+            {
+                List<object> pair = one as List<object>;
+                if (pair != null && pair.Count == 2 && pair[0] is double && pair[1] is double) cells.Add(new[] { (int)(double)pair[0], (int)(double)pair[1] });
+            }
+            return cells;
+        }
+
+        public static List<Dictionary<string, object>> Objects(Dictionary<string, object> all, string key)
+        {
+            List<Dictionary<string, object>> found = new List<Dictionary<string, object>>();
+            List<object> list = all.ContainsKey(key) ? all[key] as List<object> : null;
+            if (list != null) foreach (object one in list) { Dictionary<string, object> o = one as Dictionary<string, object>; if (o != null) found.Add(o); }
+            return found;
+        }
+    }
+}

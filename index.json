@@ -34,6 +34,14 @@
       "about": "Hide chat bubble toggle (Mute Button & Hologram Speech Glass compatible, auto-shows for Security prompts), Esc to cancel thinking, 2.5s speech debounce with noise filter, and custom native chimes."
     },
     {
+      "folder": "block-placer",
+      "file": "block-placer.neon-code",
+      "name": "Block placer",
+      "kind": "code",
+      "author": "Yuno",
+      "about": "A building game at eye level: a world made from a seed, whole blocks and 1/16 bits, a block painter, and her building beside you. Its own page, made only of its own files."
+    },
+    {
       "folder": "business-suit",
       "file": "business-suit.capri-skin",
       "name": "Business Suit",
@@ -242,6 +250,14 @@
       "about": "Times your games and tracks wins, losses, streaks and tilt. Say \"start game timer\", \"game over\", \"game stats\" or \"coach tilt check\"."
     },
     {
+      "folder": "grammar",
+      "file": "grammar.neon-code",
+      "name": "Grammar",
+      "kind": "code",
+      "author": "Yuno",
+      "about": "Tidies the lines she builds, and checks your writing when you ask. Everything stays on this PC."
+    },
+    {
       "folder": "halo",
       "file": "halo.capri-skin",
       "name": "Halo",
@@ -296,6 +312,14 @@
       "kind": "skin",
       "author": "Avery",
       "about": "A pleated dress, ruffled apron, puffed sleeves, cuffs, bows and a frilled headpiece."
+    },
+    {
+      "folder": "mapmaker",
+      "file": "mapmaker.neon-code",
+      "name": "MapMaker",
+      "kind": "code",
+      "author": "Yuno",
+      "about": "Top-down maps painted and built by hand: grounds, walls with openings, pieces placed, turned, mirrored and flipped, in four layers. Its own page, made only of its own files."
     },
     {
       "folder": "maxtac",
