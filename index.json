@@ -106,6 +106,14 @@
       "about": "An old green-phosphor monitor: scanlines, bloom and a rolling refresh band, code rain falling through her hair and a block cursor blinking on her chest."
     },
     {
+      "folder": "darkness",
+      "file": "darkness.neon-skin",
+      "name": "Darkness",
+      "kind": "skin",
+      "author": "Yuno",
+      "about": "Darkness, a blonde knight with a high ponytail, in white and silver armour with a gold tabard, her own drawn frames for every animation, with Neon's movement."
+    },
+    {
       "folder": "deep-sea",
       "file": "deep-sea.capri-skin",
       "name": "Deep Sea",
@@ -330,6 +338,14 @@
       "about": "Capri in NCPD MaxTac gear: a black tactical suit with armour plates edged in violet light strips, dark gunmetal hair, and a dark helmet with green lens clusters for eyes."
     },
     {
+      "folder": "megi",
+      "file": "megi.neon-skin",
+      "name": "Megi",
+      "kind": "skin",
+      "author": "Yuno",
+      "about": "Megi, a red-eyed wizard girl in a big black and gold hat and a cape, her own drawn frames for every animation, with Capri's movement."
+    },
+    {
       "folder": "music-notes",
       "file": "music-notes.capri-code",
       "name": "Music Notes",
@@ -448,6 +464,14 @@
       "kind": "skin",
       "author": "Avery",
       "about": "Capri in a white plugsuit: pale blue hair, interface clips, a red chest core, shoulder pylons, navy limbs, green plates, leg bands, orange trim and red eyes."
+    },
+    {
+      "folder": "remi",
+      "file": "remi.neon-skin",
+      "name": "Remi",
+      "kind": "skin",
+      "author": "Yuno",
+      "about": "Remi, a blue-haired maid with a flower headdress and a hair clip, in a black and white maid dress, her own drawn frames for every animation, with Neon's movement."
     },
     {
       "folder": "russian-ui",
@@ -602,6 +626,14 @@
       "about": "Wear several skins at once. \"Wear halo\" puts Halo on over her skin and colours. \"Surprise me\" picks a random fit, and \"reset your look\" starts fresh."
     },
     {
+      "folder": "wolfgirl-1",
+      "file": "wolfgirl-1.neon-skin",
+      "name": "Delta",
+      "kind": "skin",
+      "author": "Yuno",
+      "about": "Wolf girl in a black bodysuit with gold trim, her own drawn frames for every animation, with Capri's movement."
+    },
+    {
       "folder": "word-filter",
       "file": "word-filter.capri-code",
       "name": "Word Filter",
@@ -616,6 +648,14 @@
       "kind": "skin",
       "author": "Avery",
       "about": "Turn-of-the-millennium chrome: a liquid-mirror mane reflecting sky and horizon, holographic foil panels, glossy black limbs, an LCD face and twinkling lens stars."
+    },
+    {
+      "folder": "zero",
+      "file": "zero.neon-skin",
+      "name": "Zero",
+      "kind": "skin",
+      "author": "Yuno",
+      "about": "Zero, a pink-haired girl with two small red horns and a white hairband, in a red uniform jacket and white boots, her own drawn frames for every animation, with Neon's movement."
     }
   ]
 }

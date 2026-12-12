@@ -39,6 +39,8 @@
     {"path": "mods/crt-terminal/README.md", "type": "blob", "sha": "015ca0b6bbe5867b21369c9788e1278064fe11ec", "size": 758},
     {"path": "mods/crt-terminal/crt-terminal.capri-skin", "type": "blob", "sha": "b6e5f9d99bbadd65483495b166446b19d150971f", "size": 11375617},
     {"path": "mods/crt-terminal/preview.png", "type": "blob", "sha": "9e6ed264bb754eddb7bdc228d9b3c6af50a1a5b4", "size": 941498},
+    {"path": "mods/darkness/README.md", "type": "blob", "sha": "aa1a538a01f2ba44744a8a927ac4095c3140e719", "size": 270},
+    {"path": "mods/darkness/darkness.neon-skin", "type": "blob", "sha": "b052412913c408b5ec7c9b480dce77a28e03ba08", "size": 42568079},
     {"path": "mods/deep-sea/README.md", "type": "blob", "sha": "bb5d31e45da590148aafe9908780a7813a3695f7", "size": 743},
     {"path": "mods/deep-sea/deep-sea.capri-skin", "type": "blob", "sha": "6bc51ff9258b035f38e75a05e36f8404817f4a5a", "size": 13062101},
     {"path": "mods/deep-sea/preview.png", "type": "blob", "sha": "dc5a3578c094fd40b858452e4102497b17cda532", "size": 787734},
@@ -122,6 +124,8 @@
     {"path": "mods/maxtac/README.md", "type": "blob", "sha": "9865313cc1e68370c3fb82aafcd7a47346987bdf", "size": 771},
     {"path": "mods/maxtac/maxtac.capri-skin", "type": "blob", "sha": "d3246bf776f88071d696b73d7de932a7e10c0a71", "size": 8372373},
     {"path": "mods/maxtac/preview.png", "type": "blob", "sha": "a9b820701db6af26a6286e91862e35067eebf9ae", "size": 178107},
+    {"path": "mods/megi/README.md", "type": "blob", "sha": "25778e0acb8c1753be92cbd17f4d63f4d9e64a20", "size": 257},
+    {"path": "mods/megi/megi.neon-skin", "type": "blob", "sha": "25b59bbc2b73fb061c33c2aea5448cdfae56c117", "size": 52598429},
     {"path": "mods/music-notes/README.md", "type": "blob", "sha": "ec195be3fa88404be840327054dfbf391e0edb52", "size": 536},
     {"path": "mods/music-notes/music-notes.capri-code", "type": "blob", "sha": "82f35e6d66571dcb98c1d6ed007e8305d1a21d99", "size": 16997},
     {"path": "mods/music-notes/preview.png", "type": "blob", "sha": "509c7596f8ecdb13e5f866b54e2337e030208762", "size": 1199767},
@@ -166,6 +170,8 @@
     {"path": "mods/rei-plugsuit/README.md", "type": "blob", "sha": "2c8c15422999f160a59d145931b7f7f7523ff4f8", "size": 922},
     {"path": "mods/rei-plugsuit/preview.png", "type": "blob", "sha": "2166a4c40fe638d1ec0d03d6e5abfbec92bdba10", "size": 688222},
     {"path": "mods/rei-plugsuit/rei-plugsuit.capri-skin", "type": "blob", "sha": "cb2198498848bc47c636795a3de51b36ca6f3b19", "size": 6429208},
+    {"path": "mods/remi/README.md", "type": "blob", "sha": "8c861fa31d977bf9542eb278fc0add15ba9df993", "size": 276},
+    {"path": "mods/remi/remi.neon-skin", "type": "blob", "sha": "73a0a7cfb0498429a511c5c90ddb6feecaad8366", "size": 45266284},
     {"path": "mods/russian-ui/README.md", "type": "blob", "sha": "7fb709328d432d39172d7a16172f8db995445302", "size": 1715},
     {"path": "mods/russian-ui/preview.png", "type": "blob", "sha": "8a3bddb78bd31c1c422c6d3bd715259a4b8eebaa", "size": 132624},
     {"path": "mods/russian-ui/russian-ui.capri-code", "type": "blob", "sha": "a18f3fd3bc805dcc42e655fc9b17bd304963d49f", "size": 170312},
@@ -218,11 +224,15 @@
     {"path": "mods/wardrobe/README.md", "type": "blob", "sha": "d77b84d872921a11a3950ea79ea4f61506a793b5", "size": 1360},
     {"path": "mods/wardrobe/preview.png", "type": "blob", "sha": "c447725f2ad5cdb8b29ed0e98ee1fb49fa177efd", "size": 168178},
     {"path": "mods/wardrobe/wardrobe.capri-code", "type": "blob", "sha": "2a7c2951fc99f0d7cb247986f29622e7cbff5c64", "size": 32420},
+    {"path": "mods/wolfgirl-1/README.md", "type": "blob", "sha": "a8345253de56e88e9b5dddc4d19927cb857d7664", "size": 249},
+    {"path": "mods/wolfgirl-1/wolfgirl-1.neon-skin", "type": "blob", "sha": "06839675c1c44fcee9029d6ef8a06c62d9bacb7c", "size": 54118751},
     {"path": "mods/word-filter/README.md", "type": "blob", "sha": "dd8af62d7e8e49c18787b402c67795008731c8ce", "size": 834},
     {"path": "mods/word-filter/preview.png", "type": "blob", "sha": "a70e63b9bb8fe056ee841785e1037eb0353cfa44", "size": 1223054},
     {"path": "mods/word-filter/word-filter.capri-code", "type": "blob", "sha": "ee7f399f958e321d33a246ec7242698deaf9fa48", "size": 11479},
     {"path": "mods/y2k-chrome/README.md", "type": "blob", "sha": "3f103c6dc58a12e9adb4dd9385ac1d9c2a4f1309", "size": 751},
     {"path": "mods/y2k-chrome/preview.png", "type": "blob", "sha": "65d55a66e9349fae75306757e1bd6a97179618f5", "size": 945159},
-    {"path": "mods/y2k-chrome/y2k-chrome.capri-skin", "type": "blob", "sha": "25553904f96f9cfbb9f890263e236e68dd6a66ce", "size": 13513510}
+    {"path": "mods/y2k-chrome/y2k-chrome.capri-skin", "type": "blob", "sha": "25553904f96f9cfbb9f890263e236e68dd6a66ce", "size": 13513510},
+    {"path": "mods/zero/README.md", "type": "blob", "sha": "a1f28be9d18803b69b53897e4bc75aba5ca6488e", "size": 306},
+    {"path": "mods/zero/zero.neon-skin", "type": "blob", "sha": "405beb177e7eed8871e50af4f19283ee10807215", "size": 39674153}
   ]
 }
