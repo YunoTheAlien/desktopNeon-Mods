@@ -154,6 +154,14 @@
       "about": "Your chats with her Discord-style, from her right-click menu: avatars, links, pictures, search, and a chat bar to message her with Shift+Enter and picture pasting."
     },
     {
+      "folder": "drunkness",
+      "file": "drunkness.neon-skin",
+      "name": "Drunkness",
+      "kind": "skin",
+      "author": "Yuno",
+      "about": "Drunkness with pink ears, mismatched horns, a charcoal dress and a mottled tail."
+    },
+    {
       "folder": "duo-commentary",
       "file": "duo-commentary.capri-code",
       "name": "Duo Commentary",
@@ -530,6 +538,22 @@
       "about": "Her screensaver: Terminals, Hexes, Code or Rain over your screens while the PC is left alone, silent, or picked from Test > Screensavers."
     },
     {
+      "folder": "seeker",
+      "file": "seeker.neon-skin",
+      "name": "Seeker",
+      "kind": "skin",
+      "author": "",
+      "about": "Seeker with ivory horns, a violet tail, cyan markings and a charcoal sweater."
+    },
+    {
+      "folder": "senka",
+      "file": "senka.neon-skin",
+      "name": "Senka",
+      "kind": "skin",
+      "author": "Yuno",
+      "about": "Golden fox girl with a white-tipped tail, a red flower and a cream apron."
+    },
+    {
       "folder": "shadow-clone",
       "file": "shadow-clone.capri-code",
       "name": "Shadow Clone",
@@ -631,7 +655,7 @@
       "name": "Delta",
       "kind": "skin",
       "author": "Yuno",
-      "about": "Wolf girl in a black bodysuit with gold trim, her own drawn frames for every animation, with Capri's movement."
+      "about": "Delta in her gold-trimmed bodysuit with a ringed wolf tail and blue tassel."
     },
     {
       "folder": "word-filter",
@@ -648,6 +672,14 @@
       "kind": "skin",
       "author": "Avery",
       "about": "Turn-of-the-millennium chrome: a liquid-mirror mane reflecting sky and horizon, holographic foil panels, glossy black limbs, an LCD face and twinkling lens stars."
+    },
+    {
+      "folder": "yuno",
+      "file": "yuno.neon-skin",
+      "name": "Yuno",
+      "kind": "skin",
+      "author": "",
+      "about": "Seeker in a dark purple cardigan with red hair streaks and a scarlet-striped tail."
     },
     {
       "folder": "zero",
