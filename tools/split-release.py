@@ -62,7 +62,10 @@ def split(source, output, part_size, keep_whole):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path, help='new folder, separate from release/')
-    parser.add_argument('--part-mib', type=int, default=2)
+    sizes = parser.add_mutually_exclusive_group()
+    sizes.add_argument('--part-mb', type=int, default=25, help='maximum part size in decimal MB (default 25)')
+    sizes.add_argument('--part-mib', type=int, help='maximum part size in binary MiB')
     parser.add_argument('--keep-whole', action='store_true', help='also serve full archives to older clients')
     args = parser.parse_args()
-    split(Path(__file__).resolve().parents[1] / 'release', args.output, args.part_mib * 1024 * 1024, args.keep_whole)
+    size = args.part_mb * 1000000 if args.part_mib is None else args.part_mib * 1024 * 1024
+    split(Path(__file__).resolve().parents[1] / 'release', args.output, size, args.keep_whole)

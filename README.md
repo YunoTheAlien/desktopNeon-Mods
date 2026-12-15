@@ -44,7 +44,8 @@ file's git hash, so she checks every download against it. A release is laid out 
 
 ## Optional multipart downloads
 
-After building a complete signed release, run `python -I tools/split-release.py ../multipart-output --part-mib 2`.
+After building a complete signed release, run `python -I tools/split-release.py ../multipart-output`.
+The default maximum is 25 MB (25,000,000 bytes). A file at or below that size stays in one piece.
 Use a new output directory. The command splits large mods and copies smaller mods and supporting assets unchanged.
 The original release and source mods stay intact.
 
