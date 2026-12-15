@@ -42,6 +42,20 @@ python -I tools/make-tree.py
 `index.json` gives Browse mods each mod's name, author and description; `tree.json` is the list she reads, with each
 file's git hash, so she checks every download against it. A release is laid out by `tools/make-release.py`.
 
+## Optional multipart downloads
+
+After building a complete signed release, run `python -I tools/split-release.py ../multipart-output --part-mib 2`.
+Use a new output directory. The command splits large mods and copies smaller mods and supporting assets unchanged.
+The original release and source mods stay intact.
+
+A split mod has one row in `mods-tree.json` with its original name, byte count and Git blob hash.
+The row's `manifest` field holds the SHA-256 of `<filename>.manifest.json`. Its fields are `format` (1), `file`,
+`size`, `partSize` in bytes and `parts`, an ordered array of SHA-256 hashes for `.part001`, `.part002` and so on.
+Only the last part may be shorter. The limits are 10,000 bytes per manifest, 128 parts and 96 MiB per complete mod.
+
+Older clients skip entries of type `multipart`. To support them, use `--keep-whole` to keep a copy of the complete
+file and type `blob`. Upload the selected output folder and verify every asset before publishing.
+
 ## Licences
 
 Each mod keeps its author's own licence; say yours in your mod's README. The tools in `tools/` are free to use.
