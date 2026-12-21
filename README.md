@@ -7,12 +7,15 @@ Browse mods reads this directory. As the new mods design moves on, older mods co
 
 ## Installing the current games
 
-Update DesktopNeon before choosing Update mods. BlockPlacer 0.10.042 uses the x64 .NET 10 Desktop Runtime.
-The store joins and verifies its two download parts before starting the game. Existing browser saves stay separate.
-Circuit designer 0.2.0 is an optional Windows mod. Start it in Mods to open it from the Learning tile.
+Update to DesktopNeon 0.10.551 before choosing Update mods. BlockPlacer 0.10.044, Neoni House 1.0.0
+and Neoni Town 1.0.0 use the x64 .NET 10 Desktop Runtime. Each installs independently. DesktopNeon joins
+and checks the three download parts for BlockPlacer and Town automatically. Existing browser saves stay separate.
 
-Use the latest GitHub release for downloads. The checked-in release folder is a snapshot of v1.9.
-The current game and Neoni artwork ship as release assets. Restore those archives from the same build before regenerating the lists.
+Circuit designer 0.2.0 is a Windows preview. Enable it in Mods and open it from Learning to try circuit simulation
+and PCB layout. Hardware flashing is unavailable.
+
+Download from the latest GitHub release. The checked-in release folder is a snapshot of v1.9.
+The catalogue lists all release assets, including artwork, game archives and model packs distributed separately.
 
 ## Kinds of mod
 
@@ -41,7 +44,11 @@ How to make each is in MODDING.md, in DesktopNeon under Mainframe > Mods > Make 
 
 ## For whoever merges
 
-Before each push, from this folder's top:
+Use a fresh staging directory with the tools and both JSON lists. Restore all files from the same
+release under their paths in tree.json, joining multipart downloads in order. Check each Git blob hash
+before editing. Running the following commands on a partial checkout will stop to protect missing listings.
+Use a separate reviewed catalogue change for intentional removals.
+
 
 ```
 python -I tools/make-index.py
@@ -63,7 +70,7 @@ A split mod has one row in `mods-tree.json` with its original name, byte count a
 The row's `manifest` field holds the SHA-256 of `<filename>.manifest.json`. Its fields are `format` (1), `file`,
 `size`, `partSize` in bytes and `parts`, an ordered array of SHA-256 hashes for `.part001`, `.part002` and so on.
 Only the last part may be shorter. The limits are 10,000 bytes per manifest, 128 parts, 45 MB per part and 96 MiB per
-ordinary mod or page. The multipart BlockPlacer game archive can reach 192 MiB. A mod's `art.zip` may reach 1 GiB in parts; past 96 MiB it is always sent in parts, named
+ordinary mod or page. The BlockPlacer, Neoni House and Neoni Town game archives can each reach 192 MiB. A mod's `art.zip` may reach 1 GiB in parts; past 96 MiB it is always sent in parts, named
 `<folder>-art.zip` like every file beside a mod.
 
 Neoni's `art.zip` is not committed: DesktopNeon's build writes it, and it is laid in `mods/neoni/` before

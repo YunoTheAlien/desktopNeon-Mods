@@ -1,0 +1,517 @@
+// capri-mod: 1
+// id: neoni-town
+// name: Neoni Town
+// version: 1.0.0
+// author: Yuno
+// description: Explore the village and get to know the residents. Requires the Windows x64 .NET 10 Desktop Runtime.
+// requires: api 36
+// permissions: personality
+// kind: app
+// section: fun
+// game: c4f0e268b99a68ea1c528b3ebb354c853f19bbe42330f6e693f78d782606a79b
+// game-art: Models/anna.street.town 06d2f5a359f24dad1bfa67417c95349c140f19283e8a281877f07d815022cd62
+// game-art: Models/anna.town c4a13725545e47307311e5566615edbbbda802bba847ffaf010059c096c01abc
+// game-art: Models/cherry.street.town b408e09a9f21d83698d0cf57268fcd87f243f9d0184ca37b134f38f73ce5e3cf
+// game-art: Models/cherry.town 866538213c7ed104778ed70b7879c5eac309359703c0d010501f10af172deea4
+// game-art: Models/chesa.street.town b810730d71c64c8f8c419153fa4ed6c78b6a05e27dee778e83ed3c459e92f99f
+// game-art: Models/chesa.town 28430f828c1001db5ddd14286fd17036253cb21d7dd8e748b587cc9736d69c39
+// game-art: Models/clover.street.town dedee1299e4d2bb9d5eea53baa9dfeee708b00a2519f04520e48b9e172774071
+// game-art: Models/clover.town 63a413f9381bbbda1f8998520d911cd01219b90ff1921ba593b071c993e75551
+// game-art: Models/fiona.street.town 8beb913d5524df08f1a8d7e4bedca328bde75a1a339f50e76ef4c39866a3047f
+// game-art: Models/fiona.town f7966e4d4a94d9dffcc57745705120b0afcc4652c1fce0a674fa9a0c4465c5a4
+// game-art: Models/justin.street.town 323701cb9d9f2820a7b95f0bfd0d46668b6002cc44b99b79226f285553f969bf
+// game-art: Models/justin.town bf44fe33e86309e2f842c810eda50fd5730c09514330f934f3e3d66ce1abeb8f
+// game-art: Models/kira.street.town cbb31fd76d84337634e002a74abf46d2eb3a776af6526973bb4451711e844298
+// game-art: Models/kira.town d79429f310183c40653833504e0cfbbe138b755276fb4ed9418d996e569e71e6
+// game-art: Models/kora.street.town 5c87c7f06366c941a048f515703de0e65841b4991545e2726a9864e16de4af9f
+// game-art: Models/kora.town adf714a7e63ead4bf538102a2b593b0390f5a57700c8989d55e9eb5a833d97c9
+// game-art: Models/laura.street.town 8b54f06934c771c2128eb4c5e67af172d1f2db82da932154e4de843d925d6464
+// game-art: Models/laura.town fa50ccdc939c4c9a64c1916f457af3856ab4dc44a31d3b272239ce8dfb912317
+// game-art: Models/lee.street.town f26687105e391c00b4e6f185c1288e5ec2f06c1cd01f1ce0b984c1832f62b363
+// game-art: Models/lee.town 3080777317152a79be1274f46c657054d6218eac15300c5cb3ad3e2a8b40da72
+// game-art: Models/lex.street.town b312d1159da05f750b43263f72a4da612de4f2097de833258651b710f244e0be
+// game-art: Models/lex.town ce57e10e16b18ca6e1a590712934333d243d8ae61bacb167981322397799b188
+// game-art: Models/lucy.street.town 5b91e9708b5bf27b7bcf7f7a012384ce9fb0ab7d56605e2cb0772eb2380cb561
+// game-art: Models/lucy.town 1268d2550960036c63ca2f45cc3b26d846361818f9b9a9ef86b7499f77cf0005
+// game-art: Models/luna.street.town 8b7ea11451e09595ae4f8f9f6e75c611b092d596334c994f9ff797b32a181db8
+// game-art: Models/luna.town 57e8035f01dd263a733cca7fe258364d1c120e99282a64c13e045c5617a977e9
+// game-art: Models/player.street.town c36634006c3f71e551263f8c653d27e9cd7ca43bec8e03c035968aa8dfa95e3c
+// game-art: Models/player.town f7a3a77cd4df4687e3cce62ef06278836287d4d986defcadd05da738e1cc929a
+// game-art: Models/ren.street.town 7a0de99a29a938fac44823057f557ce31db3bf3c6244d1b834a400f38113e10d
+// game-art: Models/ren.town 9b6bc780c6144a918a1c8c734eb203f9983049256cf4c911978455ea7992e7db
+// game-art: Models/sophie.street.town fdabbc01258e85084d0bf1268ab54254bd0ed7b58083994543b305ed53ceb6a8
+// game-art: Models/sophie.town 3077c24eae59fd2c161bf2f0010a9b5d118bf2588a2e0f5fac8d26b41ef72a79
+// game-art: Models/vas.street.town fc10f8db9d752cf4c8959528c1c38f168570562f13e0dd0dfd7143fba3c20d84
+// game-art: Models/vas.town 14ccd887d60533d444786c40303200cc1c213382b286193a01f71cfcb40dbcaa
+// game-art: Novel/anna.png bd3025f1477ccc79f344357fd175495b20fa417b11a472a2168652ce2c147df6
+// game-art: Novel/cherry.png 3c5e96aff81e6c939c24435072917380b69943e55e2aa40c8fb7c177bfc812de
+// game-art: Novel/chesa.png 9628b2e1842a3a31ca755d554b9e4f59ed4355e5b27de131afea935ea5910fea
+// game-art: Novel/clover.png 8ede38e477d83b7c358fdfa2c22c580328e58da4523597b90bdaa94d4aa0f590
+// game-art: Novel/dive-card-anna-looks.png e3fd19ed2f21e7478bbab56d6f3fe7213752751027fc4929827485a19e1e5989
+// game-art: Novel/dive-card-cherry-looks.png 8e48e167bcc55ffac8ed3fd9624531353b264c4343fc70d45e134c1f097cec24
+// game-art: Novel/dive-card-chesa-looks.png 052a74d64deab2b3727305693aed73cc35e36e570a2fe10714baaa3e1f672eae
+// game-art: Novel/dive-card-clover-looks.png c3174a3cd29f03cec957886fcf548b07f5bdb67538556a5d2f627b0f80ea74d7
+// game-art: Novel/dive-card-fiona-looks.png 7876b4431e2135519637064417307b4166a26f42d16ba214c2e1ddabbad9f03c
+// game-art: Novel/dive-card-justin-looks.png 250b4199254dac3050f8aeccc52f658f66cea7f7c33e9dffd143980b8bc8324b
+// game-art: Novel/dive-card-kira-looks.png 3ee2d761d15df312d7fbe32e05e4839a962c49f34b477dfd227cfedbfa41ea7d
+// game-art: Novel/dive-card-kora-looks.png b089458529ef1af39797f404c234e544c3053f9a9974cf282128de9744a778f1
+// game-art: Novel/dive-card-laura-looks.png 931fb4151042614fa63b9e48c0f44de2939efa600bfc84834c4cbc104ea956ad
+// game-art: Novel/dive-card-lee-looks.png f1cc7e0a1344c1f7e971cd6f513b00d17e62aa21820fa66272516640469ba702
+// game-art: Novel/dive-card-lex-looks.png 5eb12e059903cc39ee09a8414d238ad808a3ba24c9face63e4a219a81612ab94
+// game-art: Novel/dive-card-lucy-looks.png 65a01fbde146616f8995d7cddd6e7f8893e9e6efc7a5eed57ee8fac61172d3a8
+// game-art: Novel/dive-card-luna-looks.png 6c168dd0cd628544c0310248545f62eeae93058b9d4c72a607c9f7574eabfb7b
+// game-art: Novel/dive-card-ren-looks.png cea6f8d8234adf0688978b0ce9f30d426ec712ff7bbd1f4905f165268d3920ca
+// game-art: Novel/dive-card-sophie-looks.png 308067c7a28c1ef31d29edd45ead962789d9747f53c2570ef1422ce08d402320
+// game-art: Novel/dive-card-vas-looks.png 727e265e3889c5fb4ef407bf2da80f23b20ebd551b1f88f3dbc799e543e25f21
+// game-art: Novel/fiona.png 0d4b2f48fc6981b16f983b3d6c040563bd7cd82af5237165e75f6f5a8976e427
+// game-art: Novel/justin.png a2755181d0d0d34a06b6b5d3e60bb0a98bb6bcb77d164622ff67f07329edbc50
+// game-art: Novel/kira.png 8879d9486b78e4106dfb0c4df6380fe07d3cc5771165e27ed640238e5ef7ceed
+// game-art: Novel/kora.png 68b61c5e0d78e2341b8aeeda90c132ad317490b87dbef9cc43c8057c1f78186d
+// game-art: Novel/laura.png a15430dad38018f62b89836e88afab8efbf466571fac0f3b7eae631ae03dd664
+// game-art: Novel/lee.png 683f736cf4f52945d1c8e33ca522c8ac8e49a9183df39f6ab1ae9aceda476824
+// game-art: Novel/lex.png 6ba3e5ceb2e4e020feb8701b30f97544e853875287f8e4d501106419bb2f8cd5
+// game-art: Novel/lucy.png 619bea930b546bdb35c866b8604f34acdfabc3f2c1c7817f6af67e08583adbc9
+// game-art: Novel/luna.png 8dd834bcd26b3f5074ebd241af415b307e2bc8a9cfa7f8f2c4e44f6a20423efc
+// game-art: Novel/ren.png a5f3fdab294df5f35eeb42b9329ab0f25ee7369881aca5be5b3dec93f7e27fc2
+// game-art: Novel/sophie.png 447d64688cca0754bcb198a430fb49e88c37467aa5497b0124772bb6a6171b8f
+// game-art: Novel/vas.png d0b8a7452dade59b2c2e75d915b9cb14b4d120f05056accbb1e51f305bc8e5f1
+// game-art: Portraits/anna-festival.alpha 84044652a69669372bae9925f3acda34be8566892a631937a73645b39911444f
+// game-art: Portraits/anna-festival.jpg 4098a67c42c1371d58a72b9c6780b35623f3c3c2d989420a697202ad1669fc23
+// game-art: Portraits/anna-replies.alpha d9158c02b7c9e8811aa16769f19f99442c6d8501dbb13a96292a13e2cea88938
+// game-art: Portraits/anna-replies.jpg 69522561132ca65c27645cf16fb9847816f461867fe1ce61809f3f6153fae31c
+// game-art: Portraits/anna-wardrobe.alpha a39e9e391c9b816b1ed5a50054337ef490072ca3e1f3e44b17b455cb52c7d656
+// game-art: Portraits/anna-wardrobe.jpg 3b4026e00bfe1af884d5690652bd32a489a429c52f80df9ee0bfe8d1d1954aab
+// game-art: Portraits/anna.alpha a9fd698e0748485f490333ac02e25761b9677a6f2ca639288108da6c36154e42
+// game-art: Portraits/anna.jpg 2c3abc75b2e69317ce7a0731983e2a02f55e37f39f170033bf7f1deabea0fe31
+// game-art: Portraits/birds.png a6fbe217dda7500337b0ce71d76e349151003b8e79c4ae85bd648e71cf8f26ab
+// game-art: Portraits/blend.png 263ee8695ab8173d5838cba452651f4c928c70bcab8dcb74e4247c67034fe6c6
+// game-art: Portraits/cherry-festival.alpha 598a939a80a8e9f2a30efb384f432ea22dc50ce0b4a617043448090053d72f64
+// game-art: Portraits/cherry-festival.jpg 2a48a35062520b37680cc9c15e8c79c359bb56dfc7541735e6d7f922b6135574
+// game-art: Portraits/cherry-replies.alpha 35cf309100f9a4078369874fb545f97da73870effe94e5dda550cdd1085a07f9
+// game-art: Portraits/cherry-replies.jpg 2df1cb987b01b89b7e9261c90433bacb7fb60d165666e8a23323d305894ed59c
+// game-art: Portraits/cherry-wardrobe.alpha 51bc10ce403348676a5f65a2178db7bfdddeee9a4c92f112094895e9a1363f1b
+// game-art: Portraits/cherry-wardrobe.jpg c76cf93187ae15baceddc8d7c04d6775e05be83107b7e166c31bf9fb5191bbbc
+// game-art: Portraits/cherry.alpha 3359dfc2bdbc8f81e69def7ee97a1e57c6e7a56493562df44a5b828f4ce698d7
+// game-art: Portraits/cherry.jpg 636c10266ec741d21cb0dfab645805244488b5a7b4420e8749a5827df58d19c5
+// game-art: Portraits/chesa-festival.alpha f38ed60087f045132d58d7d5c16992be3b2b03a6b97013cb57aba833284f77d0
+// game-art: Portraits/chesa-festival.jpg 17e910ca811a9615da8410b3b0e474ab1c67013c52ceaffc5c54c8da4f3c4590
+// game-art: Portraits/chesa-replies.alpha 5799726b2db983c7cb418b29211b493fc5998e87f7293f91e9042a72f96e65a6
+// game-art: Portraits/chesa-replies.jpg e288d60fa633836edf2bac1e66605e524da5d7f86be263404c03c74bc208926c
+// game-art: Portraits/chesa-wardrobe.alpha 70bc5b28f9bf90fb3d9f70240c059161284f14043937301d4c6c8ae3b3d627b0
+// game-art: Portraits/chesa-wardrobe.jpg 0ec7d980a8809a730ea4efdc862c51b779dabb1ec8a4fd9e16eafece3588c222
+// game-art: Portraits/chesa.alpha c65c12c1ca04bad7625220abf299c5ab6c9e0aa8ba5d46566ec746282a1cc6af
+// game-art: Portraits/chesa.jpg 060e8acef3ac62e336916bce286e7a9d8bad62973727c13a1aac35caa3ac3f9a
+// game-art: Portraits/clover-festival.alpha 333e059ce45affebbc3bf20de76991c7b4d65be243b7dc62a6e2f098b3734405
+// game-art: Portraits/clover-festival.jpg d07aabda85e27ff878b40cb74318c2ef26438f9379a2b8865016bdf19c137da2
+// game-art: Portraits/clover-replies.alpha 5835e0a5d1b2586c23771dbdb2bbea1f68147a225be74818400f6bd29b3700d4
+// game-art: Portraits/clover-replies.jpg b511899e44bfb97164eebfd4a3255e06916d6ac05c87b3c000720c6d4b9a3ee8
+// game-art: Portraits/clover-wardrobe.alpha 23962c0c4031697da3508f84778f3019d3d89b4f53c99d8d914483843662e65e
+// game-art: Portraits/clover-wardrobe.jpg c67a8234012a27746ca8ab47c9fa89c794e5f65b2edb02751083aec2ab36b019
+// game-art: Portraits/clover.alpha fe6a4e14fe1298c16a8c036f3a8c1cc868b7e36c186139435a7c70aa0f6c331a
+// game-art: Portraits/clover.jpg edf715b46c25821fb6964aeaef0ba74ff722f287f01051b73933f2fe86c45069
+// game-art: Portraits/cups.png a642a51a1c28edb101545ef88d4fa9fc331afd985dff0cf8ef5b784b5d6bcff8
+// game-art: Portraits/fiona-festival.alpha 6f747ed37ca8b3e71812c634fa81a9d80d6be0c5ce7d38246e6d0bb33e727da6
+// game-art: Portraits/fiona-festival.jpg 4730c3a0205965c679721ae781bc2cda404607fd2bc42101aec35d1447cb399b
+// game-art: Portraits/fiona-replies.alpha 0aec9f69d292776b3f74d609936351b45938ff1b6ebe4b3c9e1671ac4006d36d
+// game-art: Portraits/fiona-replies.jpg 7c7c8138bad8b6f048c07fa339f6de0a42873a592651062d1aa1b90846831d7a
+// game-art: Portraits/fiona-wardrobe.alpha 936672d9a80a5cde3cae0cc9f90d09cbf0c67d64895a40737949a6c384e93989
+// game-art: Portraits/fiona-wardrobe.jpg 8906b50816154a5d246bbb04898f9bb2d08424461c22a9434506db153340fe5d
+// game-art: Portraits/fiona.alpha ec0a25634e9758a7901e4a0101b80d9c1f618d277f9c087f618f6a2d1bb6144f
+// game-art: Portraits/fiona.jpg 2fe2ffa98f54224c6f702c09eae2d5cb4cfe12cd063959a68f64c8d972c87267
+// game-art: Portraits/fireworks.png a10abc51ccb1a0b622fd40f0da40ed609bb4fc9fb80dd6c5ef7c96e96626fe7b
+// game-art: Portraits/fishing.png 26211b7c22320ecbf8cb6cabeb8a7b29bd40d3711c3750b63eed7ba00f8d26bf
+// game-art: Portraits/glowpool.png ceea19b04ea505b10f501b9c36c9a17b077cbf3936cf7e53ff3cebab98bc63ee
+// game-art: Portraits/justin-festival.alpha 64acae1225b1add9827f2227a5091cb7851338f5990b4c0353a207d9146bd359
+// game-art: Portraits/justin-festival.jpg 6accd79ae8868fe2a198d2bb82363fdee2a818f3a6c0e2932637bb1d8ed388f9
+// game-art: Portraits/justin-replies.alpha 63c89f33ae2c68398a674583a7df7df11b503dc453813338851a1944e16b400c
+// game-art: Portraits/justin-replies.jpg 6e63307ddf786973a86a555bd10a67275333dcdb9b999f59ba5f37a61dbb2319
+// game-art: Portraits/justin-wardrobe.alpha 86c99f821ba3ba63cbcf06b665da5602e4ca4cd8253eed8c3c10fa6701144d38
+// game-art: Portraits/justin-wardrobe.jpg 46e1d899d95fa0974f742320fb9ff9ffe16bafab8883b2e7e5f5943b98a73689
+// game-art: Portraits/justin.alpha 606e131cd8c62192d8d3450c87c4a03b2a7bbe5f13fb73c4b810dd24df42f916
+// game-art: Portraits/justin.jpg df1c3b337c4ac3f9d8a461c4d5ce170719adfe9934f69e3cda4bc2d203bf2e90
+// game-art: Portraits/kira-festival.alpha 18fd77247003ccdb720e0f58efd8ef0f760e32abc04211859fe1bd4db2bf2857
+// game-art: Portraits/kira-festival.jpg 466f2b8af23d79d9e8ccb6c1af1fab100867f2e2f142fd496c0825ec3ab9fdae
+// game-art: Portraits/kira-replies.alpha 98ab2031d51bafd41aae94c18217b37a937b3df8b3453e6b9ca23feca0455486
+// game-art: Portraits/kira-replies.jpg 8ee5abeb6db212259f9a2d85705cd1d985fa1c828900f1f18b79ef4175636300
+// game-art: Portraits/kira-wardrobe.alpha d4f6833a2ef4b8e0abd7cf192562749fc493b64a4188a055417adcb1c4074381
+// game-art: Portraits/kira-wardrobe.jpg c49bee8f4162b5837fbba52e0eb428f7bbc37635fc6510cdb6a03078b59f14aa
+// game-art: Portraits/kira.alpha ac74cc1cd9554eb0e549cfe305c309ae80ea99b6ad199372536fe808d1eaea33
+// game-art: Portraits/kira.jpg 1a514804e67c6a7775458dd73d89ae7469592a5cb4266e01c34b1cb66dfb7eda
+// game-art: Portraits/kite.png 97b7b13629fa0d76e7d8ce24e01791dc4ca0383494d7f26d16d372933eb2d049
+// game-art: Portraits/kora-festival.alpha 9ebca7e08dc035b705eafa986408e1d46f7ab5f40165afff4bd2fa73d5ebbf06
+// game-art: Portraits/kora-festival.jpg f8da92d33fcd2c6d6fd98c712168f182ba8e71055c2b5ff58ce1287cb2e950b5
+// game-art: Portraits/kora-replies.alpha 3b86007d1ac0d51a4dd4c087cfff5e3f721e53bf1ddd7a5608ecd20865434e27
+// game-art: Portraits/kora-replies.jpg ebefdd5b7e9982132ac514f43e73b7b124c25afa6e17e920cf683d33e5330dc7
+// game-art: Portraits/kora-wardrobe.alpha b05e1a1fe2b73715e49b9efba3f4c078d88ec71c0764b978798dffb536617b17
+// game-art: Portraits/kora-wardrobe.jpg ba560751840e80c427cd8a8e26ab66398755a429f1be3130ff93b0e2c946783e
+// game-art: Portraits/kora.alpha 63a1ec0e46a8ed941bf2ed20de13207898291f886cc30904968c950c1a25c8ac
+// game-art: Portraits/kora.jpg 1995004618a262651c8388fcdf36965e3e74a42cb28039e077aa569fa03e21ec
+// game-art: Portraits/lantern.png b29b7eb6e90ecd37c8fc84ef868f07d6c4711ad5e3371fe7165300d0574386d9
+// game-art: Portraits/laura-festival.alpha 564f74aaf88dc810c63b2d2c59cd4551e15c9b8ceca08ca590453134b4660c28
+// game-art: Portraits/laura-festival.jpg fe37cc3a0b9067df008297eb32a8327c4795d517fc94ff3adffb7eda01819001
+// game-art: Portraits/laura-replies.alpha 7eb6d993fb989171cd092eff96b4f2ab4f2bd82768c90de355acb9497ff06770
+// game-art: Portraits/laura-replies.jpg a540f350314d15e75db2c8c0e3ce1695d0cbe579eb0a305518de5a8d9b37e59f
+// game-art: Portraits/laura-wardrobe.alpha e6762c28640ba77e3c9be6f6b1745003e5422d252582d29cf7e60f85c5b8d1ba
+// game-art: Portraits/laura-wardrobe.jpg 55719c461dda4a5cc077820c28fab289a7718cc63acb2c4e646476871f85973b
+// game-art: Portraits/laura.alpha 4fc1d378848830ce71393d19cbe2059437301fa6fe4778b94abee635faf71ba4
+// game-art: Portraits/laura.jpg 54f2651f9082e350090e543676dd1cae32e3b4fd0d847ca358f6cb25d8ecf4b9
+// game-art: Portraits/lee-festival.alpha f3c743d45ad7c0f14447ed5a6b3b9ec31b413c2eff628893d4b381766aa7d4dc
+// game-art: Portraits/lee-festival.jpg e46aa1e61835fb4b6a83a2f0e0d52dfbd69887c60f115ebace2163ce9beb177f
+// game-art: Portraits/lee-replies.alpha 983be391dd59261f78e0954ba7621e2d4e9fd307d691e4dfa0b959b39e5451bd
+// game-art: Portraits/lee-replies.jpg 4198c997bac5b9d03f9dfdfa9093e0ab07c9df430ff982fb5b2c43215f7bb60b
+// game-art: Portraits/lee-wardrobe.alpha 1b44138d81819c30fb9a9fb2ca7b3b9ef5012e411f75f819e8e10db618bf4610
+// game-art: Portraits/lee-wardrobe.jpg dbd23be0da8a7546a257052815234139149684709fc2f593d2d85585ba11ba5e
+// game-art: Portraits/lee.alpha 53fc8735075145cb7eedcf4ad15dd44e6e3ed92e7b51694212ba1f1562b77095
+// game-art: Portraits/lee.jpg 578219e92bb1fd5804331577262f983477755779d8642e9c5a528fbf2efb0d16
+// game-art: Portraits/lex-festival.alpha 309c34eab12701a1fd0bb4d524b87f13522d97f09e79cd9cf45926d4429dc9d5
+// game-art: Portraits/lex-festival.jpg 4dc9324fe21d89370d41b3425ee7c51b7f01503215ee12481d8f4dc3234cdac6
+// game-art: Portraits/lex-replies.alpha 6dea5dce6419a8917056f32aed984f94a4c06efc80752885475e0679160fefb3
+// game-art: Portraits/lex-replies.jpg 7760e28c5cb64c8cbfa5f1cf6b3caebcba3aa0d85853a97a8d6009fe55c6f7de
+// game-art: Portraits/lex-wardrobe.alpha b2991fa4fa4669d1d868f6cb0d6583ed34c108ec18617906c0ff96bafa302443
+// game-art: Portraits/lex-wardrobe.jpg 798cfa6786774ca7ad647b72e765331f0841058ed88b7d2462bcf30b604233fe
+// game-art: Portraits/lex.alpha c23b6ffa443c1c0b84c97933a7e4f9f798551cce6a6f7645a7a0afbc215c51a6
+// game-art: Portraits/lex.jpg eac898e73ca4b2452d201dab1c08d880cbe72ebad154899399b158d77b9d8c97
+// game-art: Portraits/lucy-festival.alpha 7f584204f6aa92fb0a336699b67fc6de171ee50f9cba1013a32648f0f8f78d9f
+// game-art: Portraits/lucy-festival.jpg 24b9278e2940c2cf049edcc1e19d765fa6e023c703591e0478a98b681d9720a0
+// game-art: Portraits/lucy-replies.alpha 4c7d919c37a485c13c2522bb6d2001ef15d442657f60719bbbfdfe25f4357447
+// game-art: Portraits/lucy-replies.jpg 2e36f5604cf8255058c4a597828e6b81a613c6cd756599a6dbe02c912578240a
+// game-art: Portraits/lucy-wardrobe.alpha b16d17bc3aa6657d6c200cd54b0fd4a80e631535e2d6a54ed6eeca67ec79033a
+// game-art: Portraits/lucy-wardrobe.jpg a783cd4ae3958d7a7a7fabb28eb925adbf27a6a5a177664e96061fbdd7af8d4b
+// game-art: Portraits/lucy.alpha bc59d5939bd83c0df2cbbe1af75360b1d1e97fb5f6bf34667b5650aa1eccc945
+// game-art: Portraits/lucy.jpg 384951b2e737f10678f960cc20057600d19ddca5662439f0ce17c8d0cbc217f5
+// game-art: Portraits/luna-festival.alpha 6e84941325e60daac5879ff3093c88b3fcb1eb0d537bdcb83aa5ee6c05a04d62
+// game-art: Portraits/luna-festival.jpg 046cbc7aa1ac4be42459bc7e03b746ae32e5327bfafc9da2f557e310a5864e0d
+// game-art: Portraits/luna-replies.alpha 2f84bec692f3df79c2d7cbe2de605700ecdf7c2112102986b362ed337b3bb805
+// game-art: Portraits/luna-replies.jpg 621d0005d76b75adea504d855666dd56dfa289c468c96d5ed6e0eda4a2546073
+// game-art: Portraits/luna-wardrobe.alpha 48853418cfe39f071532c7e4f142ddad42695d7cc20efa4af7d6dfc3aa8a2dcc
+// game-art: Portraits/luna-wardrobe.jpg 2ab75c99bff849712ffc2f533cf2867ed8065e98f410d32452e857a51e15901a
+// game-art: Portraits/luna.alpha 92298481d929f5f40b936f1063ce3d0d7844e366cbf543c08ae4e8db061b215e
+// game-art: Portraits/luna.jpg 4e6ef3c4bffc5f9b222ef8b97bc97ecdf548cf97ffad732f2a422c7ddc8dc0d8
+// game-art: Portraits/lunch.png fe379820227b231afb09da40e75df2c32c75d45db39ce921f62f16bd9b268635
+// game-art: Portraits/ren-festival.alpha f7200911ab214ddb39d21b798f652ee15dcabbc3b15638d3b1c82e44119ff6b3
+// game-art: Portraits/ren-festival.jpg b5ec54993123506175f1d977b26a23f672b2babca9e065db07d0f8560da87b10
+// game-art: Portraits/ren-replies.alpha 92723ac22aa0402bd2cfcf55bfdf2113575a5f23a643ea8faf39e04455878518
+// game-art: Portraits/ren-replies.jpg c4d16c0e93efdc339b5024e1c87c61b93b776c39651a88e29daed204773368b7
+// game-art: Portraits/ren-wardrobe.alpha 6267bc1aa4e73a52caeb2024b9062c3d3cda696ae568dedaaeddc6f452e7317d
+// game-art: Portraits/ren-wardrobe.jpg add2a234842cf95ee0c26ceaa7e59b6dc6941d2008d245ce44e8993762062e56
+// game-art: Portraits/ren.alpha 10ba14a357bb7d662d59a507a833e27cefba8ff7ff05652e7288ac7b58b30913
+// game-art: Portraits/ren.jpg d9970b7c77fd1ed9fd247eb75ea891faeb60dade7f66f5f0889b3f3e13c2c32c
+// game-art: Portraits/sophie-festival.alpha 976bc4b94819c0f1c5948d9510e26bab3bd7db803e055fc10751a8bc003af31d
+// game-art: Portraits/sophie-festival.jpg 476e93df43810640b0cade0fb8ad912622fc027a3b92c8cb0594c94c92e286b9
+// game-art: Portraits/sophie-replies.alpha dae099b9b0cd44bd4a9d235733790fda41f1348cfb6f7931159439a464389d09
+// game-art: Portraits/sophie-replies.jpg d6d9badd0d4b17d623698667e5a98b7ad9d1968c2380da0d90e7c054893421b7
+// game-art: Portraits/sophie-wardrobe.alpha 64c7baded48c7760d47233d00d74080092517cd2e1861cc4dd0d7ae5185bc8f0
+// game-art: Portraits/sophie-wardrobe.jpg 2accfccfbb1d0d4b23b83adaade8bc8534d8737c8d1784e7e721f52b0f983c66
+// game-art: Portraits/sophie.alpha 266d12e5bf99693b3bb245ba1972a195ee1f17576dbce13b599b7225966f70d2
+// game-art: Portraits/sophie.jpg 11478c51ac270ec41d140e89c9bda084459d162582b96a621d3d73307d483745
+// game-art: Portraits/tea.png 1e2df3f65c8feae4c52af0cd74fddf00c00e2ccfff12bc668a29e5d0004e9720
+// game-art: Portraits/vas-festival.alpha efb8dd788d1828b6ad51dbac355fe19280e8d9eec5610e26a704279eeaa3041a
+// game-art: Portraits/vas-festival.jpg fdf30e007aa6f2eeabbe8145336ac5a02ef2b7e0b122d0ce70ac62c18d0e8370
+// game-art: Portraits/vas-replies.alpha d225fe2e79920f6797d539ee7f3c3fa908a2ae1bdb779bde747ac9be5d1a28d3
+// game-art: Portraits/vas-replies.jpg c00246290db400fbb46451b3f9203c18467b85bc4e39f58e3a732f06cce752c7
+// game-art: Portraits/vas-wardrobe.alpha e40a08a5ba6d624b38b38deb66c5d07aefdfb4da2619921ddef7f6b3c84cbc57
+// game-art: Portraits/vas-wardrobe.jpg 113d9a833a620cca4a0c4216f05f306a0df3075b34f4491e41a2716ee47ff175
+// game-art: Portraits/vas.alpha be6401126a6d7f82ebac2bd9064eb0591bb2c7202398fbe1eb835a5fd34b0cc9
+// game-art: Portraits/vas.jpg 3c97a12cc83f9cc0ba94207b164a81ace9a1db9a5131f5ffb56a4c149803bec0
+// game-art: Residents/agency.json 64853d9b0678050bb64072640dc2196518f1fc3d1027e60d4dab78a51554bfd0
+// game-art: Residents/censored.json e93845c4b3a09e407d7aa6c23cfda57492c7b81cede42280973c7ee084d64103
+// game-art: Residents/interests.json 6d6f88e03125aaaf071c3df25b40e49222a70e10e430cda5a4755a7e0cf9995d
+// game-art: Sheets/dive-walk-anna.png 94f9c5937e2e49577ac8a9c1efd2dae4017fc91966e66dee884734402fedb12f
+// game-art: Sheets/dive-walk-cherry.png a6795f6e0bc03efd8f17364a1df255b4ce30675eee873a00ed9561e8668ec031
+// game-art: Sheets/dive-walk-chesa.png 4085bf97441608378203e89ca6b7f16dbc25293480ed3c5ce48f2aa5124c0062
+// game-art: Sheets/dive-walk-clover.png b72f423cfbe1c31c3462f212c8fa2fbfdcb38e64237228d01da75e8389579fab
+// game-art: Sheets/dive-walk-fiona.png 6e9432e6a6fab5d69ac6e3a3e478c6198b75dbc7e27bf353c1e7357a1a5a41aa
+// game-art: Sheets/dive-walk-justin.png 76738f59cbbeb8bffcd25beebf4ed08c2417592a49ff13a2c0895b10cb70ccbc
+// game-art: Sheets/dive-walk-kira.png f5fae6d820aaf740ae9a3d692fa7f6383790ef2fa5cb2cd9eff21073406a668c
+// game-art: Sheets/dive-walk-kora.png b941ef2c015a88a8d4c2380e44d63cf4b1f937d418970289e3f899654b4f243a
+// game-art: Sheets/dive-walk-laura.png 1cd7829e9a795bb2282292eb4d2d11fed337bbd345b8ea315afa862c4ca11da6
+// game-art: Sheets/dive-walk-lee.png 591c15213b9a612da38f4ea6b4c913011ff38dd91c9679739d5c7a728fd326bc
+// game-art: Sheets/dive-walk-lex.png 58c8d93a19bbc26968e30263754d276fcd04a04616b44c5c4fbb001ea3ed7170
+// game-art: Sheets/dive-walk-lucy.png 88e7b2b71af82f7e9dfe4d011a2e25d5657bb32ed511658e1d739ef98ba8e955
+// game-art: Sheets/dive-walk-luna.png 0933e94360303d52c1733fa92ee16561f048217a21502a800fb08ef2144f1fdb
+// game-art: Sheets/dive-walk-ren.png c3fb93079758b25ef6cac0e4d82143436587594da1a4f68f3c445075c0c8cd57
+// game-art: Sheets/dive-walk-sophie.png 548c7383af85a162b3bad18a76e8a4b58e99547fcbef4e66b4e2d8e0f1c5a44f
+// game-art: Sheets/dive-walk-vas.png 6e466234187f680e2e39b112ce682ee78df0604c3fad61959293788a8657b8b7
+// game-art: World/BoundaryStock.gz 998be94740123f7b850d2af38b4b49e52dc28fd443c832058f4d01d3b6adc340
+// game-art: World/NeoniHouse.txt be5256149fe9c1f4bb7d3bd4de9d94f22acb91ceecbfd3cdef5754eb21ee14e5
+
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Security.Cryptography;
+using CapriDesktop;
+
+public sealed class NeoniTownLauncher : ICapriMod
+{
+    private ICapriHost host;
+
+    public void Start(ICapriHost api)
+    {
+        host = api;
+        api.Mainframe.AddTile("Neoni Town", "cube", Open);
+    }
+
+    private static bool Matches(string root, string name, string hash)
+    {
+        using (var stream = File.OpenRead(Path.Combine(root, name)))
+        using (var sha = SHA256.Create())
+            return BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "") == hash;
+    }
+
+    internal static bool Verified(string root)
+    {
+        return Directory.GetFiles(root).Length == 6 &&
+            Matches(root, "NeoniTown.exe", "32DEB7B6E975DFC6925FD38A75B238D6510DF4C6FC6F6FE71AB73440ED1F153A") &&
+            Matches(root, "NeoniTown.dll", "33321E413A5388EA40082CF9CD4F1367F74440E0B8E3D0677A280CA64F0AAD25") &&
+            Matches(root, "NeoniTown.deps.json", "BA210437CD52EAA33D68F79412D11CBC756A3378EDD2D06D080E52A9D414F695") &&
+            Matches(root, "NeoniTown.runtimeconfig.json", "96BC2946DFF8790400D652EC7F8DE7BB043E954980D59470C112788B68A1FBD3") &&
+            Matches(root, "Neoni.Scene.dll", "4AB1C555CA42F96CF550A56B55EE9AC5AB5EA790D77F3B1F67501E15F49526CC") &&
+            Matches(root, "SharedAssets.txt", "9897A11040A20BDC2CC255BB5FF8C9B9404A354BC00C7AC5808FBFD54C954470") &&
+            Matches(root, "../../../_Shared/assets/CharacterModels/06d2f5a359f24dad1bfa/anna.street.town", "06D2F5A359F24DAD1BFA67417C95349C140F19283E8A281877F07D815022CD62") &&
+            Matches(root, "../../../_Shared/assets/CharacterModels/c4a13725545e47307311/anna.town", "C4A13725545E47307311E5566615EDBBBDA802BBA847FFAF010059C096C01ABC") &&
+            Matches(root, "../../../_Shared/assets/CharacterModels/b408e09a9f21d83698d0/cherry.street.town", "B408E09A9F21D83698D0CF57268FCD87F243F9D0184CA37B134F38F73CE5E3CF") &&
+            Matches(root, "../../../_Shared/assets/CharacterModels/866538213c7ed104778e/cherry.town", "866538213C7ED104778ED70B7879C5EAC309359703C0D010501F10AF172DEEA4") &&
+            Matches(root, "../../../_Shared/assets/CharacterModels/b810730d71c64c8f8c41/chesa.street.town", "B810730D71C64C8F8C419153FA4ED6C78B6A05E27DEE778E83ED3C459E92F99F") &&
+            Matches(root, "../../../_Shared/assets/CharacterModels/28430f828c1001db5ddd/chesa.town", "28430F828C1001DB5DDD14286FD17036253CB21D7DD8E748B587CC9736D69C39") &&
+            Matches(root, "../../../_Shared/assets/CharacterModels/dedee1299e4d2bb9d5ee/clover.street.town", "DEDEE1299E4D2BB9D5EEA53BAA9DFEEE708B00A2519F04520E48B9E172774071") &&
+            Matches(root, "../../../_Shared/assets/CharacterModels/63a413f9381bbbda1f89/clover.town", "63A413F9381BBBDA1F8998520D911CD01219B90FF1921BA593B071C993E75551") &&
+            Matches(root, "../../../_Shared/assets/CharacterModels/8beb913d5524df08f1a8/fiona.street.town", "8BEB913D5524DF08F1A8D7E4BEDCA328BDE75A1A339F50E76EF4C39866A3047F") &&
+            Matches(root, "../../../_Shared/assets/CharacterModels/f7966e4d4a94d9dffcc5/fiona.town", "F7966E4D4A94D9DFFCC57745705120B0AFCC4652C1FCE0A674FA9A0C4465C5A4") &&
+            Matches(root, "../../../_Shared/assets/CharacterModels/323701cb9d9f2820a7b9/justin.street.town", "323701CB9D9F2820A7B95F0BFD0D46668B6002CC44B99B79226F285553F969BF") &&
+            Matches(root, "../../../_Shared/assets/CharacterModels/bf44fe33e86309e2f842/justin.town", "BF44FE33E86309E2F842C810EDA50FD5730C09514330F934F3E3D66CE1ABEB8F") &&
+            Matches(root, "../../../_Shared/assets/CharacterModels/cbb31fd76d84337634e0/kira.street.town", "CBB31FD76D84337634E002A74ABF46D2EB3A776AF6526973BB4451711E844298") &&
+            Matches(root, "../../../_Shared/assets/CharacterModels/d79429f310183c406538/kira.town", "D79429F310183C40653833504E0CFBBE138B755276FB4ED9418D996E569E71E6") &&
+            Matches(root, "../../../_Shared/assets/CharacterModels/5c87c7f06366c941a048/kora.street.town", "5C87C7F06366C941A048F515703DE0E65841B4991545E2726A9864E16DE4AF9F") &&
+            Matches(root, "../../../_Shared/assets/CharacterModels/adf714a7e63ead4bf538/kora.town", "ADF714A7E63EAD4BF538102A2B593B0390F5A57700C8989D55E9EB5A833D97C9") &&
+            Matches(root, "../../../_Shared/assets/CharacterModels/8b54f06934c771c2128e/laura.street.town", "8B54F06934C771C2128EB4C5E67AF172D1F2DB82DA932154E4DE843D925D6464") &&
+            Matches(root, "../../../_Shared/assets/CharacterModels/fa50ccdc939c4c9a64c1/laura.town", "FA50CCDC939C4C9A64C1916F457AF3856AB4DC44A31D3B272239CE8DFB912317") &&
+            Matches(root, "../../../_Shared/assets/CharacterModels/f26687105e391c00b4e6/lee.street.town", "F26687105E391C00B4E6F185C1288E5EC2F06C1CD01F1CE0B984C1832F62B363") &&
+            Matches(root, "../../../_Shared/assets/CharacterModels/3080777317152a79be12/lee.town", "3080777317152A79BE1274F46C657054D6218EAC15300C5CB3AD3E2A8B40DA72") &&
+            Matches(root, "../../../_Shared/assets/CharacterModels/b312d1159da05f750b43/lex.street.town", "B312D1159DA05F750B43263F72A4DA612DE4F2097DE833258651B710F244E0BE") &&
+            Matches(root, "../../../_Shared/assets/CharacterModels/ce57e10e16b18ca6e1a5/lex.town", "CE57E10E16B18CA6E1A590712934333D243D8AE61BACB167981322397799B188") &&
+            Matches(root, "../../../_Shared/assets/CharacterModels/5b91e9708b5bf27b7bcf/lucy.street.town", "5B91E9708B5BF27B7BCF7F7A012384CE9FB0AB7D56605E2CB0772EB2380CB561") &&
+            Matches(root, "../../../_Shared/assets/CharacterModels/1268d2550960036c63ca/lucy.town", "1268D2550960036C63CA2F45CC3B26D846361818F9B9A9EF86B7499F77CF0005") &&
+            Matches(root, "../../../_Shared/assets/CharacterModels/8b7ea11451e09595ae4f/luna.street.town", "8B7EA11451E09595AE4F8F9F6E75C611B092D596334C994F9FF797B32A181DB8") &&
+            Matches(root, "../../../_Shared/assets/CharacterModels/57e8035f01dd263a733c/luna.town", "57E8035F01DD263A733CCA7FE258364D1C120E99282A64C13E045C5617A977E9") &&
+            Matches(root, "../../../_Shared/assets/CharacterModels/c36634006c3f71e55126/player.street.town", "C36634006C3F71E551263F8C653D27E9CD7CA43BEC8E03C035968AA8DFA95E3C") &&
+            Matches(root, "../../../_Shared/assets/CharacterModels/f7a3a77cd4df4687e3cc/player.town", "F7A3A77CD4DF4687E3CCE62EF06278836287D4D986DEFCADD05DA738E1CC929A") &&
+            Matches(root, "../../../_Shared/assets/CharacterModels/7a0de99a29a938fac448/ren.street.town", "7A0DE99A29A938FAC44823057F557CE31DB3BF3C6244D1B834A400F38113E10D") &&
+            Matches(root, "../../../_Shared/assets/CharacterModels/9b6bc780c6144a918a1c/ren.town", "9B6BC780C6144A918A1C8C734EB203F9983049256CF4C911978455EA7992E7DB") &&
+            Matches(root, "../../../_Shared/assets/CharacterModels/fdabbc01258e85084d0b/sophie.street.town", "FDABBC01258E85084D0BF1268AB54254BD0ED7B58083994543B305ED53CEB6A8") &&
+            Matches(root, "../../../_Shared/assets/CharacterModels/3077c24eae59fd2c161b/sophie.town", "3077C24EAE59FD2C161BF2F0010A9B5D118BF2588A2E0F5FAC8D26B41EF72A79") &&
+            Matches(root, "../../../_Shared/assets/CharacterModels/fc10f8db9d752cf4c895/vas.street.town", "FC10F8DB9D752CF4C8959528C1C38F168570562F13E0DD0DFD7143FBA3C20D84") &&
+            Matches(root, "../../../_Shared/assets/CharacterModels/14ccd887d60533d44478/vas.town", "14CCD887D60533D444786C40303200CC1C213382B286193A01F71CFCB40DBCAA") &&
+            Matches(root, "../../../_Shared/assets/CharacterPortraits/bd3025f1477ccc79f344/anna.png", "BD3025F1477CCC79F344357FD175495B20FA417B11A472A2168652CE2C147DF6") &&
+            Matches(root, "../../../_Shared/assets/CharacterPortraits/3c5e96aff81e6c939c24/cherry.png", "3C5E96AFF81E6C939C24435072917380B69943E55E2AA40C8FB7C177BFC812DE") &&
+            Matches(root, "../../../_Shared/assets/CharacterPortraits/9628b2e1842a3a31ca75/chesa.png", "9628B2E1842A3A31CA755D554B9E4F59ED4355E5B27DE131AFEA935EA5910FEA") &&
+            Matches(root, "../../../_Shared/assets/CharacterPortraits/8ede38e477d83b7c358f/clover.png", "8EDE38E477D83B7C358FDFA2C22C580328E58DA4523597B90BDAA94D4AA0F590") &&
+            Matches(root, "../../../_Shared/assets/CharacterPortraits/e3fd19ed2f21e7478bba/dive-card-anna-looks.png", "E3FD19ED2F21E7478BBAB56D6F3FE7213752751027FC4929827485A19E1E5989") &&
+            Matches(root, "../../../_Shared/assets/CharacterPortraits/8e48e167bcc55ffac8ed/dive-card-cherry-looks.png", "8E48E167BCC55FFAC8ED3FD9624531353B264C4343FC70D45E134C1F097CEC24") &&
+            Matches(root, "../../../_Shared/assets/CharacterPortraits/052a74d64deab2b37273/dive-card-chesa-looks.png", "052A74D64DEAB2B3727305693AED73CC35E36E570A2FE10714BAAA3E1F672EAE") &&
+            Matches(root, "../../../_Shared/assets/CharacterPortraits/c3174a3cd29f03cec957/dive-card-clover-looks.png", "C3174A3CD29F03CEC957886FCF548B07F5BDB67538556A5D2F627B0F80EA74D7") &&
+            Matches(root, "../../../_Shared/assets/CharacterPortraits/7876b4431e2135519637/dive-card-fiona-looks.png", "7876B4431E2135519637064417307B4166A26F42D16BA214C2E1DDABBAD9F03C") &&
+            Matches(root, "../../../_Shared/assets/CharacterPortraits/250b4199254dac3050f8/dive-card-justin-looks.png", "250B4199254DAC3050F8AECCC52F658F66CEA7F7C33E9DFFD143980B8BC8324B") &&
+            Matches(root, "../../../_Shared/assets/CharacterPortraits/3ee2d761d15df312d7fb/dive-card-kira-looks.png", "3EE2D761D15DF312D7FBE32E05E4839A962C49F34B477DFD227CFEDBFA41EA7D") &&
+            Matches(root, "../../../_Shared/assets/CharacterPortraits/b089458529ef1af39797/dive-card-kora-looks.png", "B089458529EF1AF39797F404C234E544C3053F9A9974CF282128DE9744A778F1") &&
+            Matches(root, "../../../_Shared/assets/CharacterPortraits/931fb4151042614fa63b/dive-card-laura-looks.png", "931FB4151042614FA63B9E48C0F44DE2939EFA600BFC84834C4CBC104EA956AD") &&
+            Matches(root, "../../../_Shared/assets/CharacterPortraits/f1cc7e0a1344c1f7e971/dive-card-lee-looks.png", "F1CC7E0A1344C1F7E971CD6F513B00D17E62AA21820FA66272516640469BA702") &&
+            Matches(root, "../../../_Shared/assets/CharacterPortraits/5eb12e059903cc39ee09/dive-card-lex-looks.png", "5EB12E059903CC39EE09A8414D238AD808A3BA24C9FACE63E4A219A81612AB94") &&
+            Matches(root, "../../../_Shared/assets/CharacterPortraits/65a01fbde146616f8995/dive-card-lucy-looks.png", "65A01FBDE146616F8995D7CDDD6E7F8893E9E6EFC7A5EED57EE8FAC61172D3A8") &&
+            Matches(root, "../../../_Shared/assets/CharacterPortraits/6c168dd0cd628544c031/dive-card-luna-looks.png", "6C168DD0CD628544C0310248545F62EEAE93058B9D4C72A607C9F7574EABFB7B") &&
+            Matches(root, "../../../_Shared/assets/CharacterPortraits/cea6f8d8234adf068897/dive-card-ren-looks.png", "CEA6F8D8234ADF0688978B0CE9F30D426EC712FF7BBD1F4905F165268D3920CA") &&
+            Matches(root, "../../../_Shared/assets/CharacterPortraits/308067c7a28c1ef31d29/dive-card-sophie-looks.png", "308067C7A28C1EF31D29EDD45EAD962789D9747F53C2570EF1422CE08D402320") &&
+            Matches(root, "../../../_Shared/assets/CharacterPortraits/727e265e3889c5fb4ef4/dive-card-vas-looks.png", "727E265E3889C5FB4EF407BF2DA80F23B20EBD551B1F88F3DBC799E543E25F21") &&
+            Matches(root, "../../../_Shared/assets/CharacterPortraits/0d4b2f48fc6981b16f98/fiona.png", "0D4B2F48FC6981B16F983B3D6C040563BD7CD82AF5237165E75F6F5A8976E427") &&
+            Matches(root, "../../../_Shared/assets/CharacterPortraits/a2755181d0d0d34a06b6/justin.png", "A2755181D0D0D34A06B6B5D3E60BB0A98BB6BCB77D164622FF67F07329EDBC50") &&
+            Matches(root, "../../../_Shared/assets/CharacterPortraits/8879d9486b78e4106dfb/kira.png", "8879D9486B78E4106DFB0C4DF6380FE07D3CC5771165E27ED640238E5EF7CEED") &&
+            Matches(root, "../../../_Shared/assets/CharacterPortraits/68b61c5e0d78e2341b8a/kora.png", "68B61C5E0D78E2341B8AEEDA90C132AD317490B87DBEF9CC43C8057C1F78186D") &&
+            Matches(root, "../../../_Shared/assets/CharacterPortraits/a15430dad38018f62b89/laura.png", "A15430DAD38018F62B89836E88AFAB8EFBF466571FAC0F3B7EAE631AE03DD664") &&
+            Matches(root, "../../../_Shared/assets/CharacterPortraits/683f736cf4f52945d1c8/lee.png", "683F736CF4F52945D1C8E33CA522C8AC8E49A9183DF39F6AB1AE9ACEDA476824") &&
+            Matches(root, "../../../_Shared/assets/CharacterPortraits/6ba3e5ceb2e4e020feb8/lex.png", "6BA3E5CEB2E4E020FEB8701B30F97544E853875287F8E4D501106419BB2F8CD5") &&
+            Matches(root, "../../../_Shared/assets/CharacterPortraits/619bea930b546bdb35c8/lucy.png", "619BEA930B546BDB35C866B8604F34ACDFABC3F2C1C7817F6AF67E08583ADBC9") &&
+            Matches(root, "../../../_Shared/assets/CharacterPortraits/8dd834bcd26b3f5074eb/luna.png", "8DD834BCD26B3F5074EBD241AF415B307E2BC8A9CFA7F8F2C4E44F6A20423EFC") &&
+            Matches(root, "../../../_Shared/assets/CharacterPortraits/a5f3fdab294df5f35eeb/ren.png", "A5F3FDAB294DF5F35EEB42B9329AB0F25EE7369881ACA5BE5B3DEC93F7E27FC2") &&
+            Matches(root, "../../../_Shared/assets/CharacterPortraits/447d64688cca0754bcb1/sophie.png", "447D64688CCA0754BCB198A430FB49E88C37467AA5497B0124772BB6A6171B8F") &&
+            Matches(root, "../../../_Shared/assets/CharacterPortraits/d0b8a7452dade59b2c2e/vas.png", "D0B8A7452DADE59B2C2E75D915B9CB14B4D120F05056ACCBB1E51F305BC8E5F1") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/84044652a69669372bae/anna-festival.alpha", "84044652A69669372BAE9925F3ACDA34BE8566892A631937A73645B39911444F") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/4098a67c42c1371d58a7/anna-festival.jpg", "4098A67C42C1371D58A72B9C6780B35623F3C3C2D989420A697202AD1669FC23") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/d9158c02b7c9e8811aa1/anna-replies.alpha", "D9158C02B7C9E8811AA16769F19F99442C6D8501DBB13A96292A13E2CEA88938") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/69522561132ca65c2764/anna-replies.jpg", "69522561132CA65C27645CF16FB9847816F461867FE1CE61809F3F6153FAE31C") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/a39e9e391c9b816b1ed5/anna-wardrobe.alpha", "A39E9E391C9B816B1ED5A50054337EF490072CA3E1F3E44B17B455CB52C7D656") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/3b4026e00bfe1af884d5/anna-wardrobe.jpg", "3B4026E00BFE1AF884D5690652BD32A489A429C52F80DF9EE0BFE8D1D1954AAB") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/a9fd698e0748485f4903/anna.alpha", "A9FD698E0748485F490333AC02E25761B9677A6F2CA639288108DA6C36154E42") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/2c3abc75b2e69317ce7a/anna.jpg", "2C3ABC75B2E69317CE7A0731983E2A02F55E37F39F170033BF7F1DEABEA0FE31") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/a6fbe217dda7500337b0/birds.png", "A6FBE217DDA7500337B0CE71D76E349151003B8E79C4AE85BD648E71CF8F26AB") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/263ee8695ab8173d5838/blend.png", "263EE8695AB8173D5838CBA452651F4C928C70BCAB8DCB74E4247C67034FE6C6") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/598a939a80a8e9f2a30e/cherry-festival.alpha", "598A939A80A8E9F2A30EFB384F432EA22DC50CE0B4A617043448090053D72F64") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/2a48a35062520b37680c/cherry-festival.jpg", "2A48A35062520B37680CC9C15E8C79C359BB56DFC7541735E6D7F922B6135574") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/35cf309100f9a4078369/cherry-replies.alpha", "35CF309100F9A4078369874FB545F97DA73870EFFE94E5DDA550CDD1085A07F9") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/2df1cb987b01b89b7e92/cherry-replies.jpg", "2DF1CB987B01B89B7E9261C90433BACB7FB60D165666E8A23323D305894ED59C") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/51bc10ce403348676a5f/cherry-wardrobe.alpha", "51BC10CE403348676A5F65A2178DB7BFDDDEEE9A4C92F112094895E9A1363F1B") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/c76cf93187ae15bacedd/cherry-wardrobe.jpg", "C76CF93187AE15BACEDDC8D7C04D6775E05BE83107B7E166C31BF9FB5191BBBC") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/3359dfc2bdbc8f81e69d/cherry.alpha", "3359DFC2BDBC8F81E69DEF7EE97A1E57C6E7A56493562DF44A5B828F4CE698D7") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/636c10266ec741d21cb0/cherry.jpg", "636C10266EC741D21CB0DFAB645805244488B5A7B4420E8749A5827DF58D19C5") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/f38ed60087f045132d58/chesa-festival.alpha", "F38ED60087F045132D58D7D5C16992BE3B2B03A6B97013CB57ABA833284F77D0") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/17e910ca811a9615da84/chesa-festival.jpg", "17E910CA811A9615DA8410B3B0E474AB1C67013C52CEAFFC5C54C8DA4F3C4590") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/5799726b2db983c7cb41/chesa-replies.alpha", "5799726B2DB983C7CB418B29211B493FC5998E87F7293F91E9042A72F96E65A6") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/e288d60fa633836edf2b/chesa-replies.jpg", "E288D60FA633836EDF2BAC1E66605E524DA5D7F86BE263404C03C74BC208926C") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/70bc5b28f9bf90fb3d9f/chesa-wardrobe.alpha", "70BC5B28F9BF90FB3D9F70240C059161284F14043937301D4C6C8AE3B3D627B0") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/0ec7d980a8809a730ea4/chesa-wardrobe.jpg", "0EC7D980A8809A730EA4EFDC862C51B779DABB1EC8A4FD9E16EAFECE3588C222") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/c65c12c1ca04bad76252/chesa.alpha", "C65C12C1CA04BAD7625220ABF299C5AB6C9E0AA8BA5D46566EC746282A1CC6AF") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/060e8acef3ac62e33691/chesa.jpg", "060E8ACEF3AC62E336916BCE286E7A9D8BAD62973727C13A1AAC35CAA3AC3F9A") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/333e059ce45affebbc3b/clover-festival.alpha", "333E059CE45AFFEBBC3BF20DE76991C7B4D65BE243B7DC62A6E2F098B3734405") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/d07aabda85e27ff878b4/clover-festival.jpg", "D07AABDA85E27FF878B40CB74318C2EF26438F9379A2B8865016BDF19C137DA2") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/5835e0a5d1b2586c2377/clover-replies.alpha", "5835E0A5D1B2586C23771DBDB2BBEA1F68147A225BE74818400F6BD29B3700D4") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/b511899e44bfb97164ee/clover-replies.jpg", "B511899E44BFB97164EEBFD4A3255E06916D6AC05C87B3C000720C6D4B9A3EE8") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/23962c0c4031697da350/clover-wardrobe.alpha", "23962C0C4031697DA3508F84778F3019D3D89B4F53C99D8D914483843662E65E") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/c67a8234012a27746ca8/clover-wardrobe.jpg", "C67A8234012A27746CA8AB47C9FA89C794E5F65B2EDB02751083AEC2AB36B019") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/fe6a4e14fe1298c16a8c/clover.alpha", "FE6A4E14FE1298C16A8C036F3A8C1CC868B7E36C186139435A7C70AA0F6C331A") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/edf715b46c25821fb696/clover.jpg", "EDF715B46C25821FB6964AEAEF0BA74FF722F287F01051B73933F2FE86C45069") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/a642a51a1c28edb10154/cups.png", "A642A51A1C28EDB101545EF88D4FA9FC331AFD985DFF0CF8EF5B784B5D6BCFF8") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/6f747ed37ca8b3e71812/fiona-festival.alpha", "6F747ED37CA8B3E71812C634FA81A9D80D6BE0C5CE7D38246E6D0BB33E727DA6") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/4730c3a0205965c67972/fiona-festival.jpg", "4730C3A0205965C679721AE781BC2CDA404607FD2BC42101AEC35D1447CB399B") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/0aec9f69d292776b3f74/fiona-replies.alpha", "0AEC9F69D292776B3F74D609936351B45938FF1B6EBE4B3C9E1671AC4006D36D") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/7c7c8138bad8b6f048c0/fiona-replies.jpg", "7C7C8138BAD8B6F048C07FA339F6DE0A42873A592651062D1AA1B90846831D7A") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/936672d9a80a5cde3cae/fiona-wardrobe.alpha", "936672D9A80A5CDE3CAE0CC9F90D09CBF0C67D64895A40737949A6C384E93989") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/8906b50816154a5d246b/fiona-wardrobe.jpg", "8906B50816154A5D246BBB04898F9BB2D08424461C22A9434506DB153340FE5D") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/ec0a25634e9758a7901e/fiona.alpha", "EC0A25634E9758A7901E4A0101B80D9C1F618D277F9C087F618F6A2D1BB6144F") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/2fe2ffa98f54224c6f70/fiona.jpg", "2FE2FFA98F54224C6F702C09EAE2D5CB4CFE12CD063959A68F64C8D972C87267") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/a10abc51ccb1a0b622fd/fireworks.png", "A10ABC51CCB1A0B622FD40F0DA40ED609BB4FC9FB80DD6C5EF7C96E96626FE7B") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/26211b7c22320ecbf8cb/fishing.png", "26211B7C22320ECBF8CB6CABEB8A7B29BD40D3711C3750B63EED7BA00F8D26BF") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/ceea19b04ea505b10f50/glowpool.png", "CEEA19B04EA505B10F501B9C36C9A17B077CBF3936CF7E53FF3CEBAB98BC63EE") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/64acae1225b1add9827f/justin-festival.alpha", "64ACAE1225B1ADD9827F2227A5091CB7851338F5990B4C0353A207D9146BD359") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/6accd79ae8868fe2a198/justin-festival.jpg", "6ACCD79AE8868FE2A198D2BB82363FDEE2A818F3A6C0E2932637BB1D8ED388F9") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/63c89f33ae2c68398a67/justin-replies.alpha", "63C89F33AE2C68398A674583A7DF7DF11B503DC453813338851A1944E16B400C") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/6e63307ddf786973a86a/justin-replies.jpg", "6E63307DDF786973A86A555BD10A67275333DCDB9B999F59BA5F37A61DBB2319") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/86c99f821ba3ba63cbcf/justin-wardrobe.alpha", "86C99F821BA3BA63CBCF06B665DA5602E4CA4CD8253EED8C3C10FA6701144D38") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/46e1d899d95fa0974f74/justin-wardrobe.jpg", "46E1D899D95FA0974F742320FB9FF9FFE16BAFAB8883B2E7E5F5943B98A73689") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/606e131cd8c62192d8d3/justin.alpha", "606E131CD8C62192D8D3450C87C4A03B2A7BBE5F13FB73C4B810DD24DF42F916") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/df1c3b337c4ac3f9d8a4/justin.jpg", "DF1C3B337C4AC3F9D8A461C4D5CE170719ADFE9934F69E3CDA4BC2D203BF2E90") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/18fd77247003ccdb720e/kira-festival.alpha", "18FD77247003CCDB720E0F58EFD8EF0F760E32ABC04211859FE1BD4DB2BF2857") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/466f2b8af23d79d9e8cc/kira-festival.jpg", "466F2B8AF23D79D9E8CCB6C1AF1FAB100867F2E2F142FD496C0825EC3AB9FDAE") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/98ab2031d51bafd41aae/kira-replies.alpha", "98AB2031D51BAFD41AAE94C18217B37A937B3DF8B3453E6B9CA23FECA0455486") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/8ee5abeb6db212259f9a/kira-replies.jpg", "8EE5ABEB6DB212259F9A2D85705CD1D985FA1C828900F1F18B79EF4175636300") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/d4f6833a2ef4b8e0abd7/kira-wardrobe.alpha", "D4F6833A2EF4B8E0ABD7CF192562749FC493B64A4188A055417ADCB1C4074381") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/c49bee8f4162b5837fbb/kira-wardrobe.jpg", "C49BEE8F4162B5837FBBA52E0EB428F7BBC37635FC6510CDB6A03078B59F14AA") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/ac74cc1cd9554eb0e549/kira.alpha", "AC74CC1CD9554EB0E549CFE305C309AE80EA99B6AD199372536FE808D1EAEA33") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/1a514804e67c6a777545/kira.jpg", "1A514804E67C6A7775458DD73D89AE7469592A5CB4266E01C34B1CB66DFB7EDA") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/97b7b13629fa0d76e7d8/kite.png", "97B7B13629FA0D76E7D8CE24E01791DC4CA0383494D7F26D16D372933EB2D049") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/9ebca7e08dc035b705ea/kora-festival.alpha", "9EBCA7E08DC035B705EAFA986408E1D46F7AB5F40165AFFF4BD2FA73D5EBBF06") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/f8da92d33fcd2c6d6fd9/kora-festival.jpg", "F8DA92D33FCD2C6D6FD98C712168F182BA8E71055C2B5FF58CE1287CB2E950B5") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/3b86007d1ac0d51a4dd4/kora-replies.alpha", "3B86007D1AC0D51A4DD4C087CFFF5E3F721E53BF1DDD7A5608ECD20865434E27") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/ebefdd5b7e9982132ac5/kora-replies.jpg", "EBEFDD5B7E9982132AC514F43E73B7B124C25AFA6E17E920CF683D33E5330DC7") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/b05e1a1fe2b73715e49b/kora-wardrobe.alpha", "B05E1A1FE2B73715E49B9EFBA3F4C078D88EC71C0764B978798DFFB536617B17") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/ba560751840e80c427cd/kora-wardrobe.jpg", "BA560751840E80C427CD8A8E26AB66398755A429F1BE3130FF93B0E2C946783E") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/63a1ec0e46a8ed941bf2/kora.alpha", "63A1EC0E46A8ED941BF2ED20DE13207898291F886CC30904968C950C1A25C8AC") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/1995004618a262651c83/kora.jpg", "1995004618A262651C8388FCDF36965E3E74A42CB28039E077AA569FA03E21EC") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/b29b7eb6e90ecd37c8fc/lantern.png", "B29B7EB6E90ECD37C8FC84EF868F07D6C4711AD5E3371FE7165300D0574386D9") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/564f74aaf88dc810c63b/laura-festival.alpha", "564F74AAF88DC810C63B2D2C59CD4551E15C9B8CECA08CA590453134B4660C28") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/fe37cc3a0b9067df0082/laura-festival.jpg", "FE37CC3A0B9067DF008297EB32A8327C4795D517FC94FF3ADFFB7EDA01819001") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/7eb6d993fb989171cd09/laura-replies.alpha", "7EB6D993FB989171CD092EFF96B4F2AB4F2BD82768C90DE355ACB9497FF06770") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/a540f350314d15e75db2/laura-replies.jpg", "A540F350314D15E75DB2C8C0E3CE1695D0CBE579EB0A305518DE5A8D9B37E59F") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/e6762c28640ba77e3c9b/laura-wardrobe.alpha", "E6762C28640BA77E3C9BE6F6B1745003E5422D252582D29CF7E60F85C5B8D1BA") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/55719c461dda4a5cc077/laura-wardrobe.jpg", "55719C461DDA4A5CC077820C28FAB289A7718CC63ACB2C4E646476871F85973B") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/4fc1d378848830ce7139/laura.alpha", "4FC1D378848830CE71393D19CBE2059437301FA6FE4778B94ABEE635FAF71BA4") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/54f2651f9082e350090e/laura.jpg", "54F2651F9082E350090E543676DD1CAE32E3B4FD0D847CA358F6CB25D8ECF4B9") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/f3c743d45ad7c0f14447/lee-festival.alpha", "F3C743D45AD7C0F14447ED5A6B3B9EC31B413C2EFF628893D4B381766AA7D4DC") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/e46aa1e61835fb4b6a83/lee-festival.jpg", "E46AA1E61835FB4B6A83A2F0E0D52DFBD69887C60F115EBACE2163CE9BEB177F") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/983be391dd59261f78e0/lee-replies.alpha", "983BE391DD59261F78E0954BA7621E2D4E9FD307D691E4DFA0B959B39E5451BD") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/4198c997bac5b9d03f9d/lee-replies.jpg", "4198C997BAC5B9D03F9DFDFA9093E0AB07C9DF430FF982FB5B2C43215F7BB60B") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/1b44138d81819c30fb9a/lee-wardrobe.alpha", "1B44138D81819C30FB9A9FB2CA7B3B9EF5012E411F75F819E8E10DB618BF4610") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/dbd23be0da8a7546a257/lee-wardrobe.jpg", "DBD23BE0DA8A7546A257052815234139149684709FC2F593D2D85585BA11BA5E") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/53fc8735075145cb7eed/lee.alpha", "53FC8735075145CB7EEDCF4AD15DD44E6E3ED92E7B51694212BA1F1562B77095") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/578219e92bb1fd580433/lee.jpg", "578219E92BB1FD5804331577262F983477755779D8642E9C5A528FBF2EFB0D16") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/309c34eab12701a1fd0b/lex-festival.alpha", "309C34EAB12701A1FD0BB4D524B87F13522D97F09E79CD9CF45926D4429DC9D5") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/4dc9324fe21d89370d41/lex-festival.jpg", "4DC9324FE21D89370D41B3425EE7C51B7F01503215EE12481D8F4DC3234CDAC6") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/6dea5dce6419a8917056/lex-replies.alpha", "6DEA5DCE6419A8917056F32AED984F94A4C06EFC80752885475E0679160FEFB3") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/7760e28c5cb64c8cbfa5/lex-replies.jpg", "7760E28C5CB64C8CBFA5F1CF6B3CAEBCBA3AA0D85853A97A8D6009FE55C6F7DE") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/b2991fa4fa4669d1d868/lex-wardrobe.alpha", "B2991FA4FA4669D1D868F6CB0D6583ED34C108EC18617906C0FF96BAFA302443") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/798cfa6786774ca7ad64/lex-wardrobe.jpg", "798CFA6786774CA7AD647B72E765331F0841058ED88B7D2462BCF30B604233FE") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/c23b6ffa443c1c0b84c9/lex.alpha", "C23B6FFA443C1C0B84C97933A7E4F9F798551CCE6A6F7645A7A0AFBC215C51A6") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/eac898e73ca4b2452d20/lex.jpg", "EAC898E73CA4B2452D201DAB1C08D880CBE72EBAD154899399B158D77B9D8C97") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/7f584204f6aa92fb0a33/lucy-festival.alpha", "7F584204F6AA92FB0A336699B67FC6DE171EE50F9CBA1013A32648F0F8F78D9F") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/24b9278e2940c2cf049e/lucy-festival.jpg", "24B9278E2940C2CF049EDCC1E19D765FA6E023C703591E0478A98B681D9720A0") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/4c7d919c37a485c13c25/lucy-replies.alpha", "4C7D919C37A485C13C2522BB6D2001EF15D442657F60719BBBFDFE25F4357447") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/2e36f5604cf8255058c4/lucy-replies.jpg", "2E36F5604CF8255058C4A597828E6B81A613C6CD756599A6DBE02C912578240A") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/b16d17bc3aa6657d6c20/lucy-wardrobe.alpha", "B16D17BC3AA6657D6C200CD54B0FD4A80E631535E2D6A54ED6EECA67EC79033A") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/a783cd4ae3958d7a7a7f/lucy-wardrobe.jpg", "A783CD4AE3958D7A7A7FABB28EB925ADBF27A6A5A177664E96061FBDD7AF8D4B") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/bc59d5939bd83c0df2cb/lucy.alpha", "BC59D5939BD83C0DF2CBBE1AF75360B1D1E97FB5F6BF34667B5650AA1ECCC945") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/384951b2e737f10678f9/lucy.jpg", "384951B2E737F10678F960CC20057600D19DDCA5662439F0CE17C8D0CBC217F5") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/6e84941325e60daac587/luna-festival.alpha", "6E84941325E60DAAC5879FF3093C88B3FCB1EB0D537BDCB83AA5EE6C05A04D62") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/046cbc7aa1ac4be42459/luna-festival.jpg", "046CBC7AA1AC4BE42459BC7E03B746AE32E5327BFAFC9DA2F557E310A5864E0D") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/2f84bec692f3df79c2d7/luna-replies.alpha", "2F84BEC692F3DF79C2D7CBE2DE605700ECDF7C2112102986B362ED337B3BB805") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/621d0005d76b75adea50/luna-replies.jpg", "621D0005D76B75ADEA504D855666DD56DFA289C468C96D5ED6E0EDA4A2546073") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/48853418cfe39f071532/luna-wardrobe.alpha", "48853418CFE39F071532C7E4F142DDAD42695D7CC20EFA4AF7D6DFC3AA8A2DCC") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/2ab75c99bff849712ffc/luna-wardrobe.jpg", "2AB75C99BFF849712FFC2F533CF2867ED8065E98F410D32452E857A51E15901A") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/92298481d929f5f40b93/luna.alpha", "92298481D929F5F40B936F1063CE3D0D7844E366CBF543C08AE4E8DB061B215E") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/4e6ef3c4bffc5f9b222e/luna.jpg", "4E6EF3C4BFFC5F9B222EF8B97BC97ECDF548CF97FFAD732F2A422C7DDC8DC0D8") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/fe379820227b231afb09/lunch.png", "FE379820227B231AFB09DA40E75DF2C32C75D45DB39CE921F62F16BD9B268635") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/f7200911ab214ddb39d2/ren-festival.alpha", "F7200911AB214DDB39D21B798F652EE15DCABBC3B15638D3B1C82E44119FF6B3") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/b5ec54993123506175f1/ren-festival.jpg", "B5EC54993123506175F1D977B26A23F672B2BABCA9E065DB07D0F8560DA87B10") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/92723ac22aa0402bd2cf/ren-replies.alpha", "92723AC22AA0402BD2CFCF55BFDF2113575A5F23A643EA8FAF39E04455878518") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/c4d16c0e93efdc339b50/ren-replies.jpg", "C4D16C0E93EFDC339B5024E1C87C61B93B776C39651A88E29DAED204773368B7") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/6267bc1aa4e73a52caeb/ren-wardrobe.alpha", "6267BC1AA4E73A52CAEB2024B9062C3D3CDA696AE568DEDAAEDDC6F452E7317D") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/add2a234842cf95ee0c2/ren-wardrobe.jpg", "ADD2A234842CF95EE0C26CEAA7E59B6DC6941D2008D245CE44E8993762062E56") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/10ba14a357bb7d662d59/ren.alpha", "10BA14A357BB7D662D59A507A833E27CEFBA8FF7FF05652E7288AC7B58B30913") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/d9970b7c77fd1ed9fd24/ren.jpg", "D9970B7C77FD1ED9FD247EB75EA891FAEB60DADE7F66F5F0889B3F3E13C2C32C") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/976bc4b94819c0f1c594/sophie-festival.alpha", "976BC4B94819C0F1C5948D9510E26BAB3BD7DB803E055FC10751A8BC003AF31D") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/476e93df43810640b0ca/sophie-festival.jpg", "476E93DF43810640B0CADE0FB8AD912622FC027A3B92C8CB0594C94C92E286B9") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/dae099b9b0cd44bd4a9d/sophie-replies.alpha", "DAE099B9B0CD44BD4A9D235733790FDA41F1348CFB6F7931159439A464389D09") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/d6d9badd0d4b17d62369/sophie-replies.jpg", "D6D9BADD0D4B17D623698667E5A98B7AD9D1968C2380DA0D90E7C054893421B7") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/64c7baded48c7760d472/sophie-wardrobe.alpha", "64C7BADED48C7760D47233D00D74080092517CD2E1861CC4DD0D7AE5185BC8F0") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/2accfccfbb1d0d4b23b8/sophie-wardrobe.jpg", "2ACCFCCFBB1D0D4B23B83ADAADE8BC8534D8737C8D1784E7E721F52B0F983C66") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/266d12e5bf99693b3bb2/sophie.alpha", "266D12E5BF99693B3BB245BA1972A195EE1F17576DBCE13B599B7225966F70D2") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/11478c51ac270ec41d14/sophie.jpg", "11478C51AC270EC41D140E89C9BDA084459D162582B96A621D3D73307D483745") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/1e2df3f65c8feae4c52a/tea.png", "1E2DF3F65C8FEAE4C52AF0CD74FDDF00C00E2CCFFF12BC668A29E5D0004E9720") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/efb8dd788d1828b6ad51/vas-festival.alpha", "EFB8DD788D1828B6AD51DBAC355FE19280E8D9EEC5610E26A704279EEAA3041A") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/fdf30e007aa6f2eeabbe/vas-festival.jpg", "FDF30E007AA6F2EEABBE8145336AC5A02EF2B7E0B122D0CE70AC62C18D0E8370") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/d225fe2e79920f6797d5/vas-replies.alpha", "D225FE2E79920F6797D539EE7F3C3FA908A2AE1BDB779BDE747AC9BE5D1A28D3") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/c00246290db400fbb464/vas-replies.jpg", "C00246290DB400FBB46451B3F9203C18467B85BC4E39F58E3A732F06CCE752C7") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/e40a08a5ba6d624b38b3/vas-wardrobe.alpha", "E40A08A5BA6D624B38B38DEB66C5D07AEFDFB4DA2619921DDEF7F6B3C84CBC57") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/113d9a833a620cca4a0c/vas-wardrobe.jpg", "113D9A833A620CCA4A0C4216F05F306A0DF3075B34F4491E41A2716EE47FF175") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/be6401126a6d7f82ebac/vas.alpha", "BE6401126A6D7F82EBAC2BD9064EB0591BB2C7202398FBE1EB835A5FD34B0CC9") &&
+            Matches(root, "../../../_Shared/assets/CharacterBadges/3c97a12cc83f9cc0ba94/vas.jpg", "3C97A12CC83F9CC0BA94207B164A81ACE9A1DB9A5131F5FFB56A4C149803BEC0") &&
+            Matches(root, "../../../_Shared/assets/Residents/64853d9b0678050bb640/agency.json", "64853D9B0678050BB64072640DC2196518F1FC3D1027E60D4DAB78A51554BFD0") &&
+            Matches(root, "../../../_Shared/assets/Residents/e93845c4b3a09e407d7a/censored.json", "E93845C4B3A09E407D7AA6C23CFDA57492C7B81CEDE42280973C7EE084D64103") &&
+            Matches(root, "../../../_Shared/assets/Residents/6d6f88e03125aaaf071c/interests.json", "6D6F88E03125AAAF071C3DF25B40E49222A70E10E430CDA5A4755A7E0CF9995D") &&
+            Matches(root, "../../../_Shared/assets/CharacterSheets/94f9c5937e2e49577ac8/dive-walk-anna.png", "94F9C5937E2E49577AC8A9C1EFD2DAE4017FC91966E66DEE884734402FEDB12F") &&
+            Matches(root, "../../../_Shared/assets/CharacterSheets/a6795f6e0bc03efd8f17/dive-walk-cherry.png", "A6795F6E0BC03EFD8F17364A1DF255B4CE30675EEE873A00ED9561E8668EC031") &&
+            Matches(root, "../../../_Shared/assets/CharacterSheets/4085bf97441608378203/dive-walk-chesa.png", "4085BF97441608378203E89CA6B7F16DBC25293480ED3C5CE48F2AA5124C0062") &&
+            Matches(root, "../../../_Shared/assets/CharacterSheets/b72f423cfbe1c31c3462/dive-walk-clover.png", "B72F423CFBE1C31C3462F212C8FA2FBFDCB38E64237228D01DA75E8389579FAB") &&
+            Matches(root, "../../../_Shared/assets/CharacterSheets/6e9432e6a6fab5d69ac6/dive-walk-fiona.png", "6E9432E6A6FAB5D69AC6E3A3E478C6198B75DBC7E27BF353C1E7357A1A5A41AA") &&
+            Matches(root, "../../../_Shared/assets/CharacterSheets/76738f59cbbeb8bffcd2/dive-walk-justin.png", "76738F59CBBEB8BFFCD25BEEBF4ED08C2417592A49FF13A2C0895B10CB70CCBC") &&
+            Matches(root, "../../../_Shared/assets/CharacterSheets/f5fae6d820aaf740ae9a/dive-walk-kira.png", "F5FAE6D820AAF740AE9A3D692FA7F6383790EF2FA5CB2CD9EFF21073406A668C") &&
+            Matches(root, "../../../_Shared/assets/CharacterSheets/b941ef2c015a88a8d4c2/dive-walk-kora.png", "B941EF2C015A88A8D4C2380E44D63CF4B1F937D418970289E3F899654B4F243A") &&
+            Matches(root, "../../../_Shared/assets/CharacterSheets/1cd7829e9a795bb22822/dive-walk-laura.png", "1CD7829E9A795BB2282292EB4D2D11FED337BBD345B8EA315AFA862C4CA11DA6") &&
+            Matches(root, "../../../_Shared/assets/CharacterSheets/591c15213b9a612da38f/dive-walk-lee.png", "591C15213B9A612DA38F4EA6B4C913011FF38DD91C9679739D5C7A728FD326BC") &&
+            Matches(root, "../../../_Shared/assets/CharacterSheets/58c8d93a19bbc26968e3/dive-walk-lex.png", "58C8D93A19BBC26968E30263754D276FCD04A04616B44C5C4FBB001EA3ED7170") &&
+            Matches(root, "../../../_Shared/assets/CharacterSheets/88e7b2b71af82f7e9dfe/dive-walk-lucy.png", "88E7B2B71AF82F7E9DFE4D011A2E25D5657BB32ED511658E1D739EF98BA8E955") &&
+            Matches(root, "../../../_Shared/assets/CharacterSheets/0933e94360303d52c173/dive-walk-luna.png", "0933E94360303D52C1733FA92EE16561F048217A21502A800FB08EF2144F1FDB") &&
+            Matches(root, "../../../_Shared/assets/CharacterSheets/c3fb93079758b25ef6ca/dive-walk-ren.png", "C3FB93079758B25EF6CAC0E4D82143436587594DA1A4F68F3C445075C0C8CD57") &&
+            Matches(root, "../../../_Shared/assets/CharacterSheets/548c7383af85a162b3ba/dive-walk-sophie.png", "548C7383AF85A162B3BAD18A76E8A4B58E99547FCBEF4E66B4E2D8E0F1C5A44F") &&
+            Matches(root, "../../../_Shared/assets/CharacterSheets/6e466234187f680e2e39/dive-walk-vas.png", "6E466234187F680E2E39B112CE682EE78DF0604C3FAD61959293788A8657B8B7") &&
+            Matches(root, "../../../_Shared/assets/World/998be94740123f7b850d/BoundaryStock.gz", "998BE94740123F7B850D2AF38B4B49E52DC28FD443C832058F4D01D3B6ADC340") &&
+            Matches(root, "../../../_Shared/assets/World/be5256149fe9c1f4bb7d/NeoniHouse.txt", "BE5256149FE9C1F4BB7D3BD4DE9D94F22ACB91CEECBFD3CDEF5754EB21EE14E5");
+    }
+
+    private void Open()
+    {
+        if (host == null) return;
+        try
+        {
+            string root = Path.Combine(host.Folder, "game-c4f0e268b99a68ea1c52");
+            if (!Verified(root)) throw new InvalidDataException();
+            var info = new ProcessStartInfo(Path.Combine(root, "NeoniTown.exe"))
+                { WorkingDirectory = root, UseShellExecute = false };
+            info.EnvironmentVariables["NEON_RESIDENT_SIDE"] = host.Personality.Senpai ? "interests" : "censored";
+            using (Process child = Process.Start(info)) { }
+        }
+        catch (Exception)
+        {
+            host.Say("Check the .NET 10 Desktop Runtime and reinstall Neoni Town from Mods.");
+        }
+    }
+
+    public bool Heard(string words) { return false; }
+    public void Stop() { host = null; }
+}

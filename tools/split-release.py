@@ -6,7 +6,7 @@ import re
 import shutil
 from pathlib import Path
 
-# Match ModDirectory. Only the native BlockPlacer archive gets the larger game limit.
+# Match ModDirectory. Only a supported native game archive gets the larger game limit.
 LARGEST = 96 * 1024 * 1024
 LARGEST_GAME = 192 * 1024 * 1024
 LARGEST_ART = 1024 * 1024 * 1024
@@ -33,7 +33,7 @@ def split(source, output, part_size, keep_whole):
             raise ValueError('Invalid asset name')
         size = row['size']
         most = LARGEST_ART if extra and extra.group(2) == 'art' else LARGEST
-        if row['path'] == 'mods/block-placer/game.zip':
+        if row['path'] in ('mods/block-placer/game.zip', 'mods/neoni-town/game.zip', 'mods/neoni-house/game.zip'):
             most = LARGEST_GAME
         if row['type'] != 'blob' or size > most or size > 128 * part_size:
             raise ValueError('Invalid size or too many parts for ' + name)

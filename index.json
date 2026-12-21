@@ -36,10 +36,10 @@
     {
       "folder": "block-placer",
       "file": "block-placer.neon-code",
-      "name": "BlockPlacer (C#)",
       "kind": "code",
+      "name": "BlockPlacer (C#)",
       "author": "Yuno",
-      "about": "Native Windows 0.10.042. Requires .NET 10 Desktop Runtime (x64). Explore Riverside, build railways and tame wildlife. Browser saves stay separate."
+      "about": "Native Windows 0.10.044. Requires .NET 10 Desktop Runtime (x64). Explore Riverside, build railways and tame wildlife. Browser saves stay separate."
     },
     {
       "folder": "business-suit",
@@ -88,14 +88,6 @@
       "kind": "skill",
       "author": "",
       "about": ""
-    },
-    {
-      "folder": "circuit-designer",
-      "file": "circuit-designer.neon-code",
-      "name": "Circuit designer",
-      "kind": "code",
-      "author": "Yuno",
-      "about": "Design circuits, route PCBs, measure traces and simulate beginner Uno and ESP32 sketches on Windows."
     },
     {
       "folder": "cortani",
@@ -162,6 +154,14 @@
       "about": "Your chats with her Discord-style, from her right-click menu: avatars, links, pictures, search, and a chat bar to message her with Shift+Enter and picture pasting."
     },
     {
+      "folder": "dragon-story",
+      "file": "dragon-story.neon-code",
+      "name": "DragonStory (beta)",
+      "kind": "code",
+      "author": "Yuno",
+      "about": "A tabletop campaign she runs as your game master, compatible with fifth edition. The free rules are her base set; books you own are read on this PC only."
+    },
+    {
       "folder": "drunkness",
       "file": "drunkness.neon-skin",
       "name": "Drunkness",
@@ -176,6 +176,14 @@
       "kind": "code",
       "author": "flaqueeee",
       "about": "Canned commentary lines in roast or serious style. Say \"commentary on\", \"roast mode\", \"serious mode\", \"commentary quip\", \"commentary off\"."
+    },
+    {
+      "folder": "elfa",
+      "file": "elfa.neon-skin",
+      "name": "Elfa",
+      "kind": "skin",
+      "author": "",
+      "about": "An ice mage with sky-blue hair, a white and gold gown and a fondness for long naps."
     },
     {
       "folder": "ember",
@@ -224,6 +232,14 @@
       "kind": "code",
       "author": "flaqueeee",
       "about": "Timed focus sessions that count distraction mentions. Say \"focus mode 30 minutes\", \"focus stats\" or \"am I focused\"."
+    },
+    {
+      "folder": "frieren",
+      "file": "frieren.neon-skin",
+      "name": "Frieren",
+      "kind": "skin",
+      "author": "",
+      "about": "A silver-haired elven mage who collects spells and takes the scenic route."
     },
     {
       "folder": "frutiger-aero",
@@ -298,6 +314,22 @@
       "about": "Say \"hide and seek\" and she hides on one of your windows, a screen corner, the taskbar or your other monitor. Click her to find her and beat your best time."
     },
     {
+      "folder": "iroha",
+      "file": "iroha.neon-skin",
+      "name": "Iroha",
+      "kind": "skin",
+      "author": "",
+      "about": "A student and songwriter who keeps finding melodies in the sounds of Tokyo."
+    },
+    {
+      "folder": "kaguya",
+      "file": "kaguya.neon-skin",
+      "name": "Kaguya",
+      "kind": "skin",
+      "author": "",
+      "about": "A playful moon visitor with a bright voice, flowing sleeves and rabbit shoes."
+    },
+    {
       "folder": "kintsugi-porcelain",
       "file": "kintsugi-porcelain.capri-skin",
       "name": "Kintsugi Porcelain",
@@ -322,12 +354,28 @@
       "about": "A rainy night in old Kyoto: storm-sky hair with rain falling through it and dripping off, wave-print indigo, paper-lantern panels, wet stone limbs full of reflected lights and traffic-light eyes."
     },
     {
+      "folder": "lappland",
+      "file": "lappland.neon-skin",
+      "name": "Lappland",
+      "kind": "skin",
+      "author": "",
+      "about": "A silver-haired Lupo from Siracusa with a sly grin and a single white wolf tail."
+    },
+    {
       "folder": "lava-lamp",
       "file": "lava-lamp.capri-skin",
       "name": "Lava Lamp",
       "kind": "skin",
       "author": "Avery",
       "about": "A 70s lava lamp: violet glass with glowing wax blobs rising, merging and splitting inside her, a warm glow from below, glowing wax panels and a chrome base."
+    },
+    {
+      "folder": "lucy",
+      "file": "lucy.neon-skin",
+      "name": "Lucy",
+      "kind": "skin",
+      "author": "",
+      "about": "A quiet Night City netrunner who dreams of the Moon."
     },
     {
       "folder": "maid-suit",
@@ -343,7 +391,7 @@
       "name": "MapMaker",
       "kind": "code",
       "author": "Yuno",
-      "about": "Top-down maps painted and built by hand: grounds, walls with openings, pieces placed, turned, mirrored and flipped, in four layers. Its own page, made only of its own files."
+      "about": "Top-down maps painted and built by hand, or made as a town from a seed: grounds, walls with openings, pieces placed, turned, mirrored and flipped, in four layers. Its own page, made only of its own files."
     },
     {
       "folder": "maxtac",
@@ -360,6 +408,14 @@
       "kind": "skin",
       "author": "Yuno",
       "about": "Megi, a red-eyed wizard girl in a big black and gold hat and a cape, her own drawn frames for every animation, with Capri's movement."
+    },
+    {
+      "folder": "milim",
+      "file": "milim.neon-skin",
+      "name": "Milim",
+      "kind": "skin",
+      "author": "",
+      "about": "A lively Demon Lord with pink twin tails, a cropped jacket and bike shorts."
     },
     {
       "folder": "music-notes",
@@ -490,6 +546,14 @@
       "about": "Remi, a blue-haired maid with a flower headdress and a hair clip, in a black and white maid dress, her own drawn frames for every animation, with Neon's movement."
     },
     {
+      "folder": "rezi",
+      "file": "rezi.neon-skin",
+      "name": "Rezi",
+      "kind": "skin",
+      "author": "",
+      "about": "A cafe worker with a mischievous smile, plum hair and a black ribbon tie."
+    },
+    {
       "folder": "russian-ui",
       "file": "russian-ui.capri-code",
       "name": "Rusifikator",
@@ -568,6 +632,14 @@
       "kind": "code",
       "author": "flaqueeee",
       "about": "A debug notebook. Say \"clone capture <text>\" to save a note, \"clone track bug <text>\" to log a bug, \"clone compare\", \"clone ideas\". It does not see your screen."
+    },
+    {
+      "folder": "shizu",
+      "file": "shizu.neon-skin",
+      "name": "Shizu",
+      "kind": "skin",
+      "author": "",
+      "about": "A quiet teacher from Japan with a white cape and a warm smile."
     },
     {
       "folder": "smart-reminders",
@@ -682,6 +754,22 @@
       "about": "Turn-of-the-millennium chrome: a liquid-mirror mane reflecting sky and horizon, holographic foil panels, glossy black limbs, an LCD face and twinkling lens stars."
     },
     {
+      "folder": "yachiyo",
+      "file": "yachiyo.neon-skin",
+      "name": "Yachiyo",
+      "kind": "skin",
+      "author": "",
+      "about": "The virtual singer and guide to Tsukuyomi in her layered festival dress."
+    },
+    {
+      "folder": "yoruichi",
+      "file": "yoruichi.neon-skin",
+      "name": "Yoruichi",
+      "kind": "skin",
+      "author": "",
+      "about": "A quick-witted mentor with golden eyes, a violet ponytail and a fondness for rooftop naps."
+    },
+    {
       "folder": "yuno",
       "file": "yuno.neon-skin",
       "name": "Yuno",
@@ -690,12 +778,44 @@
       "about": "Seeker in a dark purple cardigan with red hair streaks and a scarlet-striped tail."
     },
     {
+      "folder": "yuzuriha",
+      "file": "yuzuriha.neon-skin",
+      "name": "Yuzuriha",
+      "kind": "skin",
+      "author": "",
+      "about": "A resourceful kunoichi with a plum topknot, white sash and a knack for bargaining."
+    },
+    {
       "folder": "zero",
       "file": "zero.neon-skin",
       "name": "Zero",
       "kind": "skin",
       "author": "Yuno",
       "about": "Zero, a pink-haired girl with two small red horns and a white hairband, in a red uniform jacket and white boots, her own drawn frames for every animation, with Neon's movement."
+    },
+    {
+      "folder": "circuit-designer",
+      "file": "circuit-designer.neon-code",
+      "kind": "code",
+      "name": "Circuit designer",
+      "author": "Yuno",
+      "about": "Design circuits, route PCBs, measure traces and simulate beginner Uno and ESP32 sketches on Windows."
+    },
+    {
+      "folder": "neoni-town",
+      "file": "neoni-town.neon-code",
+      "kind": "code",
+      "name": "Neoni Town",
+      "author": "Yuno",
+      "about": "Explore the village and get to know the residents. Requires the Windows x64 .NET 10 Desktop Runtime."
+    },
+    {
+      "folder": "neoni-house",
+      "file": "neoni-house.neon-code",
+      "kind": "code",
+      "name": "Neoni House",
+      "author": "Yuno",
+      "about": "Start at home, cook and improve the house. Requires the Windows x64 .NET 10 Desktop Runtime."
     }
   ]
 }

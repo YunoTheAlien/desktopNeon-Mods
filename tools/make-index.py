@@ -57,6 +57,13 @@ def main():
                 kind = 'skin'
             mods.append({'folder': folder, 'file': name, 'name': str(got.get('name', '')).strip(), 'kind': kind,
                          'author': str(got.get('author', '')).strip(), 'about': str(got.get('description', '')).strip()})
+    previous = os.path.join(ROOT, 'index.json')
+    if os.path.isfile(previous):
+        with open(previous, encoding='utf-8') as stream:
+            prior = json.load(stream)['mods']
+        missing = {('mods/' + row['folder'] + '/' + row['file']) for row in prior} - {('mods/' + row['folder'] + '/' + row['file']) for row in mods}
+        if missing:
+            raise SystemExit('Incomplete source. Restore the release files first. Missing ' + sorted(missing)[0])
     with open(os.path.join(ROOT, 'index.json'), 'w', encoding='utf-8', newline='\n') as out:
         json.dump({'format': 1, 'mods': mods}, out, ensure_ascii=False, indent=2)
         out.write('\n')

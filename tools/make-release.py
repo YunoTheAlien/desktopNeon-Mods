@@ -15,7 +15,7 @@ import subprocess
 import sys
 
 # Ours by folder, never by a mod's own author line, which anyone sending one in can write.
-OURS = {'block-placer', 'circuit-designer', 'capri-screensaver', 'capri-tamagotchi', 'grammar', 'mapmaker', 'neoni', 'screensaver', 'tamagotchi'}
+OURS = {'block-placer', 'neoni-house', 'neoni-town', 'dragon-story', 'circuit-designer', 'capri-screensaver', 'capri-tamagotchi', 'grammar', 'mapmaker', 'neoni', 'screensaver', 'tamagotchi'}
 # Others' mods DesktopNeon's makers checked and a new install lays as starters: signed too, so they go in without asking,
 # as they did when DesktopNeon carried them.
 CHECKED = {'startup-intros'}
@@ -30,7 +30,26 @@ def main(argv):
     tree = json.load(open('tree.json', encoding='utf-8'))
     files = {row['folder']: row['file'] for row in index['mods']}
     out = 'release'
-    if os.path.isdir(out): shutil.rmtree(out)
+    if os.path.exists(out):
+        raise SystemExit('Use a fresh staging folder without an existing release/')
+    paths = {row['path'] for row in tree['tree']}
+    for folder, name in files.items():
+        if 'mods/' + folder + '/' + name not in paths:
+            raise SystemExit('Missing listing in tree for ' + folder)
+    for row in tree['tree']:
+        path = row['path']
+        parts = path.split('/')
+        if len(parts) != 3 or parts[0] != 'mods' or any(
+                p in ('', '.', '..') or '\\' in p or ':' in p for p in parts):
+            raise SystemExit('Invalid mod path ' + path)
+        if not os.path.isfile(path) or os.path.getsize(path) != row['size']:
+            raise SystemExit('Missing or changed release file ' + path)
+        blob = hashlib.sha1(b'blob ' + str(row['size']).encode() + b'\0')
+        with open(path, 'rb') as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+                blob.update(chunk)
+        if blob.hexdigest() != row['sha']:
+            raise SystemExit('Hash mismatch for ' + path)
     os.makedirs(out)
     names = set()
     for row in tree['tree']:

@@ -28,6 +28,13 @@ def main():
             path = os.path.relpath(full, ROOT).replace(os.sep, '/')
             entries.append({'path': path, 'type': 'blob', 'sha': blob_sha(data), 'size': len(data)})
     entries.sort(key=lambda one: one['path'])
+    previous = os.path.join(ROOT, 'tree.json')
+    if os.path.isfile(previous):
+        with open(previous, encoding='utf-8') as stream:
+            prior = json.load(stream)['tree']
+        missing = {row['path'] for row in prior} - {row['path'] for row in entries}
+        if missing:
+            raise SystemExit('Incomplete source. Restore the release files first. Missing ' + sorted(missing)[0])
     # No commit: files are fetched from the newest one, and the hash above is what keeps a changed file out.
     body = {'format': 1, 'tree': entries}
     with open(os.path.join(ROOT, 'tree.json'), 'w', encoding='utf-8', newline='\n') as out:
