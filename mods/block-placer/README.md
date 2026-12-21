@@ -1,10 +1,11 @@
-# Block placer
+# BlockPlacer (C#)
 
-A building game at eye level: a world made from a seed, whole blocks and 1/16 bits, a block painter, saves and blueprints, and her building beside you. A plug-in with its own page, made only of its own files; off until you turn it on in Mods.
+Explore Riverside, tame wildlife and build workshops, railways and villages in the native Windows game.
 
-Textures, each with its licence inside web.zip:
-- Voxel Pack by Kenney (www.kenney.nl), CC0 1.0.
-- Baunilha by Mirtilo (codeberg.org/mirtilo/Baunilha), CC BY-SA 4.0.
-- Soothing 32 by Zughy, with Giov4 and tinneh (gitlab.com/zughy-friends-minetest/soothing-32), CC BY-SA 4.0.
-- The Pixel Pack by isaiah658 (codeberg.org/isaiah658/the-pixel-pack), CC0 1.0.
-- Too Many Stones by JoeEnderman (gitlab.com/TheOnlyJoeEnderman/Too_Many_Stones), MIT.
+Update DesktopNeon first and install the Windows x64 .NET 10 Desktop Runtime. Packages with resident artwork in the Novel folder need mod API 35. Earlier packages use API 34. Look for the yellow ore train and the C# label in Mods. Install or update BlockPlacer, enable it and open its cube tile. The game opens in its own window. Press Esc for Home or E for Storage.
+
+With Neoni enabled, open the Block placer tile in her crafts drawer. Either tile returns you to the same running game. Neoni Dive opens her town.
+
+The native game uses its own saves. Existing browser worlds stay in the original mod data folder. They do not load in the native game.
+
+The game archive includes texture credits and licences in Credits.

@@ -15,7 +15,7 @@ import subprocess
 import sys
 
 # Ours by folder, never by a mod's own author line, which anyone sending one in can write.
-OURS = {'block-placer', 'capri-screensaver', 'capri-tamagotchi', 'grammar', 'mapmaker', 'neoni', 'screensaver', 'tamagotchi'}
+OURS = {'block-placer', 'circuit-designer', 'capri-screensaver', 'capri-tamagotchi', 'grammar', 'mapmaker', 'neoni', 'screensaver', 'tamagotchi'}
 # Others' mods DesktopNeon's makers checked and a new install lays as starters: signed too, so they go in without asking,
 # as they did when DesktopNeon carried them.
 CHECKED = {'startup-intros'}

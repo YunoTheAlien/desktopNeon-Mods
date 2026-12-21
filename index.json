@@ -36,10 +36,10 @@
     {
       "folder": "block-placer",
       "file": "block-placer.neon-code",
-      "name": "Block placer",
+      "name": "BlockPlacer (C#)",
       "kind": "code",
       "author": "Yuno",
-      "about": "A building game at eye level: a world made from a seed, whole blocks and 1/16 bits, a block painter, and her building beside you. Its own page, made only of its own files."
+      "about": "Native Windows 0.10.042. Requires .NET 10 Desktop Runtime (x64). Explore Riverside, build railways and tame wildlife. Browser saves stay separate."
     },
     {
       "folder": "business-suit",
@@ -88,6 +88,14 @@
       "kind": "skill",
       "author": "",
       "about": ""
+    },
+    {
+      "folder": "circuit-designer",
+      "file": "circuit-designer.neon-code",
+      "name": "Circuit designer",
+      "kind": "code",
+      "author": "Yuno",
+      "about": "Design circuits, route PCBs, measure traces and simulate beginner Uno and ESP32 sketches on Windows."
     },
     {
       "folder": "cortani",
