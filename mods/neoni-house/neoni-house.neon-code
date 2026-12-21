@@ -27,6 +27,76 @@ using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using CapriDesktop;
 
+internal sealed class NeoniHouseLauncher
+{
+    private Process child;
+    internal bool Running { get { return child != null && !child.HasExited; } }
+
+    private static bool Matches(string root, string name, string hash)
+    {
+        using (var stream = File.OpenRead(Path.Combine(root, name)))
+        using (var sha = SHA256.Create())
+            return BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "") == hash;
+    }
+
+    internal static bool Verified(string root)
+    {
+        return Directory.GetFiles(root).Length == 6 &&
+            Matches(root, "NeoniHouse.exe", "311244CD6FE47B627085F0206A5DAF7BA3B555290003F4A86B439580DE187337") &&
+            Matches(root, "NeoniHouse.dll", "3EDB32D4A4ACFD7933B658590AE3333339E4001CCE6F1619C5BBE8CDF261BD37") &&
+            Matches(root, "NeoniHouse.deps.json", "C8FAF542A7747FC604C6E91D35A55C0A70FCD61F010EB6C0E49FD2BFCC88C2CF") &&
+            Matches(root, "NeoniHouse.runtimeconfig.json", "96BC2946DFF8790400D652EC7F8DE7BB043E954980D59470C112788B68A1FBD3") &&
+            Matches(root, "Neoni.Scene.dll", "8622C24D54025C58BC2BED66109B653604707B25D3F29121A48AB71D9BD31A4A") &&
+            Matches(root, "SharedAssets.txt", "4A70DA0B766E716BAE393F9A5B1F536DAD3D1050BB05FAF685A05CB27F895002") &&
+            Matches(root, "../../../_Shared/assets/CharacterModels/c36634006c3f71e55126/player.street.town", "C36634006C3F71E551263F8C653D27E9CD7CA43BEC8E03C035968AA8DFA95E3C") &&
+            Matches(root, "../../../_Shared/assets/CharacterModels/f7a3a77cd4df4687e3cc/player.town", "F7A3A77CD4DF4687E3CCE62EF06278836287D4D986DEFCADD05DA738E1CC929A") &&
+            Matches(root, "../../../_Shared/assets/World/998be94740123f7b850d/BoundaryStock.gz", "998BE94740123F7B850D2AF38B4B49E52DC28FD443C832058F4D01D3B6ADC340") &&
+            Matches(root, "../../../_Shared/assets/World/be5256149fe9c1f4bb7d/NeoniHouse.txt", "BE5256149FE9C1F4BB7D3BD4DE9D94F22ACB91CEECBFD3CDEF5754EB21EE14E5");
+    }
+
+    internal void Open(ICapriHost host, string task)
+    {
+        try
+        {
+            if (child != null && !child.HasExited) return;
+            Disconnect();
+            string root = Path.Combine(host.Folder, "game-d93f94e1e78cab6fd5eb");
+            if (!Verified(root)) throw new InvalidDataException();
+            var info = new ProcessStartInfo(Path.Combine(root, "NeoniHouse.exe"), "--house-tasks")
+                { WorkingDirectory = root, UseShellExecute = false, RedirectStandardInput = true };
+            info.EnvironmentVariables["NEON_RESIDENT_SIDE"] = host.Personality.Senpai ? "interests" : "censored";
+            child = Process.Start(info);
+            Request(task);
+        }
+        catch (Exception)
+        {
+            Disconnect();
+            host.Say("Check the .NET 10 Desktop Runtime and reinstall Neoni House from Mods.");
+        }
+    }
+
+    internal void Request(string place)
+    {
+        if (child == null || String.IsNullOrEmpty(place) || place.Length > 80 ||
+            place.Contains("\n") || place.Contains("\r")) return;
+        try
+        {
+            if (!child.HasExited) child.StandardInput.WriteLine("HOME1|" + place);
+            else Disconnect();
+        }
+        catch (IOException) { Disconnect(); }
+        catch (InvalidOperationException) { Disconnect(); }
+    }
+
+    internal void Disconnect()
+    {
+        if (child == null) return;
+        try { child.StandardInput.Close(); }
+        catch (IOException) { }
+        finally { child.Dispose(); child = null; }
+    }
+}
+
 // Points, prices, gifts and what she remembers of them. She keeps feeding and hunger; this asks her for both through
 // capri.Pet, and its switches are in its Toggles row.
 public class Neoni : ICapriMod, ICapriPet, ICapriPetDishes
@@ -16132,74 +16202,4 @@ Pizza night | Food | 28 | kitchen
 Cheese board | Food | 30 | kitchen
 Sushi platter | Food | 35 | kitchen
 ";
-}
-
-internal sealed class NeoniHouseLauncher
-{
-    private Process child;
-    internal bool Running { get { return child != null && !child.HasExited; } }
-
-    private static bool Matches(string root, string name, string hash)
-    {
-        using (var stream = File.OpenRead(Path.Combine(root, name)))
-        using (var sha = SHA256.Create())
-            return BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "") == hash;
-    }
-
-    internal static bool Verified(string root)
-    {
-        return Directory.GetFiles(root).Length == 6 &&
-            Matches(root, "NeoniHouse.exe", "311244CD6FE47B627085F0206A5DAF7BA3B555290003F4A86B439580DE187337") &&
-            Matches(root, "NeoniHouse.dll", "3EDB32D4A4ACFD7933B658590AE3333339E4001CCE6F1619C5BBE8CDF261BD37") &&
-            Matches(root, "NeoniHouse.deps.json", "C8FAF542A7747FC604C6E91D35A55C0A70FCD61F010EB6C0E49FD2BFCC88C2CF") &&
-            Matches(root, "NeoniHouse.runtimeconfig.json", "96BC2946DFF8790400D652EC7F8DE7BB043E954980D59470C112788B68A1FBD3") &&
-            Matches(root, "Neoni.Scene.dll", "8622C24D54025C58BC2BED66109B653604707B25D3F29121A48AB71D9BD31A4A") &&
-            Matches(root, "SharedAssets.txt", "4A70DA0B766E716BAE393F9A5B1F536DAD3D1050BB05FAF685A05CB27F895002") &&
-            Matches(root, "../../../_Shared/assets/CharacterModels/c36634006c3f71e55126/player.street.town", "C36634006C3F71E551263F8C653D27E9CD7CA43BEC8E03C035968AA8DFA95E3C") &&
-            Matches(root, "../../../_Shared/assets/CharacterModels/f7a3a77cd4df4687e3cc/player.town", "F7A3A77CD4DF4687E3CCE62EF06278836287D4D986DEFCADD05DA738E1CC929A") &&
-            Matches(root, "../../../_Shared/assets/World/998be94740123f7b850d/BoundaryStock.gz", "998BE94740123F7B850D2AF38B4B49E52DC28FD443C832058F4D01D3B6ADC340") &&
-            Matches(root, "../../../_Shared/assets/World/be5256149fe9c1f4bb7d/NeoniHouse.txt", "BE5256149FE9C1F4BB7D3BD4DE9D94F22ACB91CEECBFD3CDEF5754EB21EE14E5");
-    }
-
-    internal void Open(ICapriHost host, string task)
-    {
-        try
-        {
-            if (child != null && !child.HasExited) return;
-            Disconnect();
-            string root = Path.Combine(host.Folder, "game-d93f94e1e78cab6fd5eb");
-            if (!Verified(root)) throw new InvalidDataException();
-            var info = new ProcessStartInfo(Path.Combine(root, "NeoniHouse.exe"), "--house-tasks")
-                { WorkingDirectory = root, UseShellExecute = false, RedirectStandardInput = true };
-            info.EnvironmentVariables["NEON_RESIDENT_SIDE"] = host.Personality.Senpai ? "interests" : "censored";
-            child = Process.Start(info);
-            Request(task);
-        }
-        catch (Exception)
-        {
-            Disconnect();
-            host.Say("Check the .NET 10 Desktop Runtime and reinstall Neoni House from Mods.");
-        }
-    }
-
-    internal void Request(string place)
-    {
-        if (child == null || String.IsNullOrEmpty(place) || place.Length > 80 ||
-            place.Contains("\n") || place.Contains("\r")) return;
-        try
-        {
-            if (!child.HasExited) child.StandardInput.WriteLine("HOME1|" + place);
-            else Disconnect();
-        }
-        catch (IOException) { Disconnect(); }
-        catch (InvalidOperationException) { Disconnect(); }
-    }
-
-    internal void Disconnect()
-    {
-        if (child == null) return;
-        try { child.StandardInput.Close(); }
-        catch (IOException) { }
-        finally { child.Dispose(); child = null; }
-    }
 }
