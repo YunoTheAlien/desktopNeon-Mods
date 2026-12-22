@@ -7,9 +7,13 @@ Browse mods reads this directory. As the new mods design moves on, older mods co
 
 ## Installing the current games
 
-Update to DesktopNeon 0.10.551 before choosing Update mods. BlockPlacer 0.10.044, Neoni House 1.0.0
-and Neoni Town 1.0.0 use the x64 .NET 10 Desktop Runtime. Each installs independently. DesktopNeon joins
-and checks the three download parts for BlockPlacer and Town automatically. Existing browser saves stay separate.
+Update to DesktopNeon 0.10.551 before choosing Update mods. BlockPlacer 0.10.044 and Neoni Town 1.0.1 use the
+x64 .NET 10 Desktop Runtime. Each installs independently. DesktopNeon joins and checks the three download parts
+for BlockPlacer and Town automatically. Existing browser saves stay separate.
+
+Neoni House 2.115.0 replaces Neoni and the separate Neoni House game from v1.11, which is no longer listed: her
+home, Tamagotchi mode and her dreams in one mod. It needs mod API 37, which comes with the next DesktopNeon
+update. Neoni Town is the walk-around game and now has the dive icon.
 
 Circuit designer 0.2.0 is a Windows preview. Enable it in Mods and open it from Learning to try circuit simulation
 and PCB layout. Hardware flashing is unavailable.
@@ -70,7 +74,7 @@ A split mod has one row in `mods-tree.json` with its original name, byte count a
 The row's `manifest` field holds the SHA-256 of `<filename>.manifest.json`. Its fields are `format` (1), `file`,
 `size`, `partSize` in bytes and `parts`, an ordered array of SHA-256 hashes for `.part001`, `.part002` and so on.
 Only the last part may be shorter. The limits are 10,000 bytes per manifest, 128 parts, 45 MB per part and 96 MiB per
-ordinary mod or page. The BlockPlacer, Neoni House and Neoni Town game archives can each reach 192 MiB. A mod's `art.zip` may reach 1 GiB in parts; past 96 MiB it is always sent in parts, named
+ordinary mod or page. The BlockPlacer and Neoni Town game archives can each reach 192 MiB. A mod's `art.zip` may reach 1 GiB in parts; past 96 MiB it is always sent in parts, named
 `<folder>-art.zip` like every file beside a mod.
 
 Neoni's `art.zip` is not committed: DesktopNeon's build writes it, and it is laid in `mods/neoni/` before

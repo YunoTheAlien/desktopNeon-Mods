@@ -1,7 +1,7 @@
 // capri-mod: 1
 // id: neoni-town
 // name: Neoni Town
-// version: 1.0.0
+// version: 1.0.1
 // author: Yuno
 // description: Explore the village and get to know the residents. Requires the Windows x64 .NET 10 Desktop Runtime.
 // requires: api 36
@@ -248,7 +248,7 @@ public sealed class NeoniTownLauncher : ICapriMod
     public void Start(ICapriHost api)
     {
         host = api;
-        api.Mainframe.AddTile("Neoni Town", "cube", Open);
+        api.Mainframe.AddTile("Neoni Town", "neoni_dive", Open);
     }
 
     private static bool Matches(string root, string name, string hash)

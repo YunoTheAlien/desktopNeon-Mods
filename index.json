@@ -444,10 +444,10 @@
     {
       "folder": "neoni",
       "file": "neoni.neon-code",
-      "name": "Neoni (beta)",
+      "name": "Neoni House",
       "kind": "code",
       "author": "Yuno",
-      "about": "Her pet game grown into her home: Tamagotchi as it is, and Neoni, her house, where she orders her groceries online, keeps a fridge, cooks, keeps hens and her books, and saves her own pocket money for things she wants."
+      "about": "Her pet game grown into her home: Tamagotchi as it is, and Neoni House, her home, where she orders her groceries online, keeps a fridge, cooks, keeps hens and her books, and saves her own pocket money for things she wants."
     },
     {
       "folder": "nicknames",
@@ -808,14 +808,6 @@
       "name": "Neoni Town",
       "author": "Yuno",
       "about": "Explore the village and get to know the residents. Requires the Windows x64 .NET 10 Desktop Runtime."
-    },
-    {
-      "folder": "neoni-house",
-      "file": "neoni-house.neon-code",
-      "kind": "code",
-      "name": "Neoni House",
-      "author": "Yuno",
-      "about": "Start at home, cook and improve the house. Requires the Windows x64 .NET 10 Desktop Runtime."
     }
   ]
 }
