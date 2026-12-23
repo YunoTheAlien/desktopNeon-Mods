@@ -36,8 +36,8 @@
     {
       "folder": "block-placer",
       "file": "block-placer.neon-code",
-      "kind": "code",
       "name": "BlockPlacer (C#)",
+      "kind": "code",
       "author": "Yuno",
       "about": "Native Windows 0.10.044. Requires .NET 10 Desktop Runtime (x64). Explore Riverside, build railways and tame wildlife. Browser saves stay separate."
     },
@@ -88,6 +88,14 @@
       "kind": "skill",
       "author": "",
       "about": ""
+    },
+    {
+      "folder": "circuit-designer",
+      "file": "circuit-designer.neon-code",
+      "name": "Circuit designer",
+      "kind": "code",
+      "author": "Yuno",
+      "about": "Design circuits, route PCBs, measure traces and simulate beginner Uno and ESP32 sketches on Windows."
     },
     {
       "folder": "cortani",
@@ -450,6 +458,14 @@
       "about": "Her pet game grown into her home: Tamagotchi as it is, and Neoni House, her home, where she orders her groceries online, keeps a fridge, cooks, keeps hens and her books, and saves her own pocket money for things she wants."
     },
     {
+      "folder": "neoni-town",
+      "file": "neoni-town.neon-code",
+      "name": "Neoni Town",
+      "kind": "code",
+      "author": "Yuno",
+      "about": "Explore the village and get to know the residents. Requires the Windows x64 .NET 10 Desktop Runtime."
+    },
+    {
       "folder": "nicknames",
       "file": "nicknames.capri-code",
       "name": "Nicknames",
@@ -792,22 +808,6 @@
       "kind": "skin",
       "author": "Yuno",
       "about": "Zero, a pink-haired girl with two small red horns and a white hairband, in a red uniform jacket and white boots, her own drawn frames for every animation, with Neon's movement."
-    },
-    {
-      "folder": "circuit-designer",
-      "file": "circuit-designer.neon-code",
-      "kind": "code",
-      "name": "Circuit designer",
-      "author": "Yuno",
-      "about": "Design circuits, route PCBs, measure traces and simulate beginner Uno and ESP32 sketches on Windows."
-    },
-    {
-      "folder": "neoni-town",
-      "file": "neoni-town.neon-code",
-      "kind": "code",
-      "name": "Neoni Town",
-      "author": "Yuno",
-      "about": "Explore the village and get to know the residents. Requires the Windows x64 .NET 10 Desktop Runtime."
     }
   ]
 }

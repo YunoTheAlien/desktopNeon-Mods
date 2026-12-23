@@ -7,13 +7,17 @@ Browse mods reads this directory. As the new mods design moves on, older mods co
 
 ## Installing the current games
 
-Update to DesktopNeon 0.10.551 before choosing Update mods. BlockPlacer 0.10.044 and Neoni Town 1.0.1 use the
+Update to DesktopNeon 0.10.592 before choosing Update mods. BlockPlacer 0.10.044 and Neoni Town 1.0.1 use the
 x64 .NET 10 Desktop Runtime. Each installs independently. DesktopNeon joins and checks the three download parts
 for BlockPlacer and Town automatically. Existing browser saves stay separate.
 
-Neoni House 2.115.0 replaces Neoni and the separate Neoni House game from v1.11, which is no longer listed: her
-home, Tamagotchi mode and her dreams in one mod. It needs mod API 37, which comes with the next DesktopNeon
-update. Neoni Town is the walk-around game and now has the dive icon.
+Neoni House 2.117.0 replaces Neoni and the separate Neoni House game from v1.11, which is no longer listed: her
+home, Tamagotchi mode and her dreams in one mod, at mod API 37. Her 3D printing book says what OpenSCAD is, and odd
+jobs keep her at the kitchen counter. Neoni Town is the walk-around game and has the dive icon.
+
+BlockPlacer's game in v1.13: Q drops the held item, shift + Q the stack, dragging out of the bag drops it on the
+ground, ctrl + click splits a stack and the mouse wheel sets how many the cursor holds. Creatures beyond the start
+area come in families by rarity, kept apart and renewed each in-game day.
 
 Circuit designer 0.2.0 is a Windows preview. Enable it in Mods and open it from Learning to try circuit simulation
 and PCB layout. Hardware flashing is unavailable.

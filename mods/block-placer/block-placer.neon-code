@@ -7,7 +7,7 @@
 // requires: api 36
 // kind: app
 // section: fun
-// game: dd3346bf6b97c689bbb96434b66ebd64bb2cbaedba53004deefa4577d784542c
+// game: d55ecdb2e14ac39be83dc9b29f61a762fe1818d34839ec9a43dfc238acedcd75
 // game-art: Models/anna.street.town 06d2f5a359f24dad1bfa67417c95349c140f19283e8a281877f07d815022cd62
 // game-art: Models/anna.town c4a13725545e47307311e5566615edbbbda802bba847ffaf010059c096c01abc
 // game-art: Models/cherry.street.town b408e09a9f21d83698d0cf57268fcd87f243f9d0184ca37b134f38f73ce5e3cf
@@ -282,10 +282,10 @@ public sealed class BlockPlacerLauncher : ICapriMod
     internal static bool Verified(string root)
     {
         return Directory.GetFiles(root).Length == 7 &&
-            Matches(root, "BlockPlacer.exe", "E751B7CE15D7F1A22824470F28E57C169664965562F0913560F3D2A0AB400BBD") &&
-            Matches(root, "BlockPlacer.dll", "C2F9936B8B0B6C028FC1E3C71D30129BEDD6B364293789E25D3DC069E03B14EC") &&
-            Matches(root, "BlockPlacer.Gameplay.dll", "E1FE44C399A1A45D0E540A982C2A41D26BC8AAF9E1216D351E071370E6064A10") &&
-            Matches(root, "BlockPlacer.View.dll", "83637E0EFF2F7788FB715CF4A2923EE87E47C1532C0A48DB19D9104EC65D7886") &&
+            Matches(root, "BlockPlacer.exe", "E4F7DBC188366F2E41544373BA71D7FDF9D0F5D79FDC2BDCF4C3DBCFF2E315F1") &&
+            Matches(root, "BlockPlacer.dll", "72CDDC2DF499FB961F747222F6E5AAC3A19E6AD5A7F7ECD0EBBFE66DDF7ED8EA") &&
+            Matches(root, "BlockPlacer.Gameplay.dll", "D152B8A5A4D1FE7B6D9D94537B50822122D8FD859D64F9ADDEC7D54175702290") &&
+            Matches(root, "BlockPlacer.View.dll", "2B87B2BFC8A7F7EEFEF7ED2CD2635762DA83191821314F182CD4D79AD200BD02") &&
             Matches(root, "BlockPlacer.runtimeconfig.json", "96BC2946DFF8790400D652EC7F8DE7BB043E954980D59470C112788B68A1FBD3") &&
             Matches(root, "BlockPlacer.deps.json", "27C64F46E37CD89B23288511A899ECB495075CAD7CE1798E8C51E6607E70DAFC") &&
             Matches(root, "SharedAssets.txt", "9897A11040A20BDC2CC255BB5FF8C9B9404A354BC00C7AC5808FBFD54C954470") &&
@@ -529,7 +529,7 @@ public sealed class BlockPlacerLauncher : ICapriMod
         try
         {
             if (Running(true)) return;
-            string root = Path.Combine(host.Folder, "game-dd3346bf6b97c689bbb9");
+            string root = Path.Combine(host.Folder, "game-d55ecdb2e14ac39be83d");
             if (!Verified(root)) throw new InvalidDataException();
             Process.Start(LaunchInfo(root, host.Name)).Dispose();
         }

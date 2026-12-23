@@ -1,7 +1,7 @@
 // capri-mod: 1
 // id: neoni
 // name: Neoni House
-// version: 2.115.0
+// version: 2.117.0
 // author: Yuno
 // description: Her pet game grown into her home: Tamagotchi as it is, and Neoni House, her home, where she orders her groceries online, keeps a fridge, cooks, keeps hens and her books, and saves her own pocket money for things she wants.
 // permissions: pet, mood, personality, brain, system, models, lines
@@ -991,6 +991,7 @@ public class Neoni : ICapriMod, ICapriPet, ICapriPetDishes
             Dictionary<string, KeyValuePair<double, string>> needs1 = Needs(ReadWork());
             Dictionary<string, double> day1 = WeighDay();
             if (day0.Count == 0 || day1.Count == 0) wrong.Add("her day wasn't weighed: " + day0.Count + " and " + day1.Count + " choices");
+            PlacedChoices(day1, wrong);
             foreach (KeyValuePair<string, KeyValuePair<double, string>> one in needs0)
             {
                 KeyValuePair<double, string> now;
@@ -11235,6 +11236,21 @@ public class Neoni : ICapriMod, ICapriPet, ICapriPetDishes
     // For the checks: her day weighed as it stands, nothing done and nothing picked.
     private Dictionary<string, double> weighOnly;
     private bool WeighingOnly { get { return weighOnly != null; } }
+    // Where each choice in the last weighing takes her; a break, meals, a shower and tidying choose their own way.
+    private Dictionary<string, string> weighPlaces;
+    private static readonly string[] OwnWay = { "nothing", "cook", "shower", "tidy" };
+
+    // Every choice weighed takes her somewhere in her house that exists, so a job never shows where she last stood.
+    private void PlacedChoices(Dictionary<string, double> day, List<string> wrong)
+    {
+        foreach (string name in day.Keys)
+        {
+            string place;
+            if (Array.IndexOf(OwnWay, name) >= 0) continue;
+            if (weighPlaces == null || !weighPlaces.TryGetValue(name, out place) || place == null) wrong.Add("a choice with no place in her house: " + name);
+            else if (!Spots.ContainsKey(place) && !Usables.ContainsKey(place)) wrong.Add("a choice whose place isn't in her house: " + name + " at " + place);
+        }
+    }
 
     private Dictionary<string, double> WeighDay()
     {
@@ -11356,6 +11372,7 @@ public class Neoni : ICapriMod, ICapriPet, ICapriPetDishes
         // The block placer, its page up and her out of it: in beside them for a while, an hour's rest between visits.
         if (BlocksCall(energy))
             offer("block placer", (0.2 + Playful() * (bored ? 1.5 : 1)) * (1 - stress / 2), delegate { GoInBlocks(true); }, null);
+        places["block placer"] = "desk";
         places["music"] = "living room";
         places["game"] = "couch";
         if (Fridge().Count > 0 || Bed().Count > 0)
@@ -11370,7 +11387,8 @@ public class Neoni : ICapriMod, ICapriPet, ICapriPetDishes
             bool makes = want.Topic == "Reading" || want.Topic == "Drawing" || want.Topic == "Painting" || want.Topic == "Music";
             if (makes) creative.Add(want.Name);
             offer(want.Name, (drive(want.Topic) > 0 ? drive(want.Topic) : 0.3) * (bored ? 2 : 0.6) * (1 - stress / 2), delegate { say(line, "use her " + thing); }, makes ? new[] { "story" } : null);
-            places[want.Name] = want.Room;
+            string room = (want.Room ?? "").Trim().ToLowerInvariant();
+            places[want.Name] = Spots.ContainsKey(room) || Usables.ContainsKey(room) ? room : "living room";
         }
         // Things of their own she added to her house (an easel, a soldering station), used as her wants are.
         foreach (string thing in AddedThings())
@@ -11418,6 +11436,7 @@ public class Neoni : ICapriMod, ICapriPet, ICapriPetDishes
             offer("work", 0.3 + stress * 5 + pull * 2, delegate { Work(); }, null);
         // Offering odd jobs to them, more when money is tight or she has little to do.
         offer("offer help", 0.1 + stress * 2 + pull + (bored ? 0.3 : 0), delegate { capri.Log("Neoni: she chose to offer odd jobs."); Tell(Varied("offer", OfferLines), false); }, null);
+        places["offer help"] = "desk";
         // Browsing for things for what she's into, less when money is tight or she has plenty already on her list.
         int unbought = wants.FindAll(one => !Owns(one.Name)).Count;
         if (!asking && unbought < 40) offer("browse", 0.3 * (1 - stress) * (bored ? 1.5 : 1) / Thrift, delegate { Browse(); }, null);
@@ -11458,7 +11477,7 @@ public class Neoni : ICapriMod, ICapriPet, ICapriPetDishes
         double most = AddUrgency(weights, urgent);
         if (weights.ContainsKey("nothing") && energy >= 25) weights["nothing"] *= Math.Max(0.1, 1 - most / 2);
 #if NEONI_CHECKS
-        if (WeighingOnly) { foreach (KeyValuePair<string, double> one in weights) weighOnly[one.Key] = one.Value; return; }
+        if (WeighingOnly) { foreach (KeyValuePair<string, double> one in weights) weighOnly[one.Key] = one.Value; weighPlaces = places; return; }
 #endif
         capri.Store.Set("urgency", UrgencyRow(urgent));
         // What the last thing brought to mind comes first, now and then.
@@ -13873,7 +13892,7 @@ public class Neoni : ICapriMod, ICapriPet, ICapriPetDishes
     private void ScadEntry(Panel page, Book book, Action reopen)
     {
         Color dim = Color.FromArgb(Rose.R / 2, Rose.G / 2, Rose.B / 2), text = PageText, gold = Yellow;
-        string[] paras = { ScadState, "Makes her prints real models: a .stl to print and its picture.", "OpenSCAD 2021.01, 22 MB, from files.openscad.org, its hash checked.", "Its own program, GPL v2. Nothing of yours is sent." };
+        string[] paras = { ScadState, "A free program that builds 3D models from written shapes. It makes her prints real models: a .stl to print and its picture.", "OpenSCAD 2021.01, 22 MB, from files.openscad.org, its hash checked.", "Its own program, GPL v2. Nothing of yours is sent." };
         Color[] colours = { dim, text, text, text };
         book.First = delegate(Graphics g, RectangleF left) { book.Entry(g, true, left, "OPENSCAD", gold, paras, colours); };
         float under;
@@ -13882,6 +13901,8 @@ public class Neoni : ICapriMod, ICapriPet, ICapriPetDishes
         Control key = capri.Ui.Button(ScadOn ? "Switch off" : "Switch on", delegate { capri.Toggles.Set("OpenSCAD", !ScadOn); reopen(); });
         key.Bounds = new Rectangle((int)book.LeftPage.Left + 14, (int)under + 8, 110, 22);
         key.AccessibleName = "OpenSCAD";
+        // What the key does, on a hover: what OpenSCAD is, what she does with it and what it fetches.
+        tips.SetToolTip(key, ScadOn ? "Switch OpenSCAD off: she stops modelling her prints in it" : "OpenSCAD is a free program that builds 3D models from written shapes. On: she models her 3D prints in it; gets it, 22 MB");
         book.Turned = delegate { key.Visible = book.Spread == 0; };
         page.Controls.Add(key);
         key.BringToFront();
