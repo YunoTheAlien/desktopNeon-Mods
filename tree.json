@@ -165,7 +165,7 @@
     {"path": "mods/neoni-town/game.zip", "type": "blob", "sha": "7d24beeac956448236ca53978380018fd0d472cc", "size": 113562801},
     {"path": "mods/neoni-town/neoni-town.neon-code", "type": "blob", "sha": "93f6b5e482af0e26610b9fecbf53f0af8ed64df5", "size": 65798},
     {"path": "mods/neoni/art.zip", "type": "blob", "sha": "e942f71ba2c6fa96ba4da740a4111c13d45de60e", "size": 630036923},
-    {"path": "mods/neoni/neoni.neon-code", "type": "blob", "sha": "64bf9eeb7f2c846ee13b8752e13e0412f821393d", "size": 1067146},
+    {"path": "mods/neoni/neoni.neon-code", "type": "blob", "sha": "b0a8696db07f6e44579555e0cfdc107afd53331a", "size": 1067246},
     {"path": "mods/nicknames/README.md", "type": "blob", "sha": "8dee78426ae183bd2e3c4364be56f64a68e1d5fe", "size": 1050},
     {"path": "mods/nicknames/nicknames.capri-code", "type": "blob", "sha": "c66d2c724972e7e5152f5fd5b258143ec5947ed8", "size": 10933},
     {"path": "mods/nicknames/preview.png", "type": "blob", "sha": "442f8e28bd8c7d96a4a95d1fa3040a50827e48ed", "size": 815365},
