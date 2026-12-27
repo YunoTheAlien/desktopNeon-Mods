@@ -1,13 +1,13 @@
 // capri-mod: 1
 // id: block-placer
 // name: BlockPlacer (C#)
-// version: 0.10.044
+// version: 0.10.045
 // author: Yuno
-// description: Native Windows 0.10.044. Requires .NET 10 Desktop Runtime (x64). Explore Riverside, build railways and tame wildlife. Browser saves stay separate.
+// description: Native Windows 0.10.045. Requires .NET 10 Desktop Runtime (x64). Explore Riverside, build railways and tame wildlife. Browser saves stay separate.
 // requires: api 36
 // kind: app
 // section: fun
-// game: d55ecdb2e14ac39be83dc9b29f61a762fe1818d34839ec9a43dfc238acedcd75
+// game: 467d64b721e8a66ab90b57c5d779c3bbb25e979cd7003ee86b5c2887cfa77da1
 // game-art: Models/anna.street.town 06d2f5a359f24dad1bfa67417c95349c140f19283e8a281877f07d815022cd62
 // game-art: Models/anna.town c4a13725545e47307311e5566615edbbbda802bba847ffaf010059c096c01abc
 // game-art: Models/cherry.street.town b408e09a9f21d83698d0cf57268fcd87f243f9d0184ca37b134f38f73ce5e3cf
@@ -212,9 +212,9 @@
 // game-art: Portraits/vas-wardrobe.jpg 113d9a833a620cca4a0c4216f05f306a0df3075b34f4491e41a2716ee47ff175
 // game-art: Portraits/vas.alpha be6401126a6d7f82ebac2bd9064eb0591bb2c7202398fbe1eb835a5fd34b0cc9
 // game-art: Portraits/vas.jpg 3c97a12cc83f9cc0ba94207b164a81ace9a1db9a5131f5ffb56a4c149803bec0
-// game-art: Residents/agency.json 64853d9b0678050bb64072640dc2196518f1fc3d1027e60d4dab78a51554bfd0
-// game-art: Residents/censored.json e93845c4b3a09e407d7aa6c23cfda57492c7b81cede42280973c7ee084d64103
-// game-art: Residents/interests.json 6d6f88e03125aaaf071c3df25b40e49222a70e10e430cda5a4755a7e0cf9995d
+// game-art: Residents/agency.json e5a09139df81d6961ccaf936f61e4888ffc7e99df43f4e9be6221a7b25155229
+// game-art: Residents/censored.json c219de33c14ddb557b4d288e7d1698cb6a9dc26c17bb9cdc0532085f88e5d575
+// game-art: Residents/interests.json ceed2f0a2744ed45f561bfaa8b96465cd2fa4d4d0a3296f08a546097437128f4
 // game-art: Sheets/dive-walk-anna.png 94f9c5937e2e49577ac8a9c1efd2dae4017fc91966e66dee884734402fedb12f
 // game-art: Sheets/dive-walk-cherry.png a6795f6e0bc03efd8f17364a1df255b4ce30675eee873a00ed9561e8668ec031
 // game-art: Sheets/dive-walk-chesa.png 4085bf97441608378203e89ca6b7f16dbc25293480ed3c5ce48f2aa5124c0062
@@ -239,13 +239,13 @@ using System.IO;
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Threading;
-using CapriDesktop;
+using DesktopNeon;
 
-public sealed class BlockPlacerLauncher : ICapriMod
+public sealed class BlockPlacerLauncher : INeonMod
 {
-    private ICapriHost host;
+    private INeonHost host;
 
-    public void Start(ICapriHost api)
+    public void Start(INeonHost api)
     {
         host = api;
         api.Mods.Received += FromNeoni;
@@ -282,13 +282,13 @@ public sealed class BlockPlacerLauncher : ICapriMod
     internal static bool Verified(string root)
     {
         return Directory.GetFiles(root).Length == 7 &&
-            Matches(root, "BlockPlacer.exe", "E4F7DBC188366F2E41544373BA71D7FDF9D0F5D79FDC2BDCF4C3DBCFF2E315F1") &&
-            Matches(root, "BlockPlacer.dll", "72CDDC2DF499FB961F747222F6E5AAC3A19E6AD5A7F7ECD0EBBFE66DDF7ED8EA") &&
-            Matches(root, "BlockPlacer.Gameplay.dll", "D152B8A5A4D1FE7B6D9D94537B50822122D8FD859D64F9ADDEC7D54175702290") &&
-            Matches(root, "BlockPlacer.View.dll", "2B87B2BFC8A7F7EEFEF7ED2CD2635762DA83191821314F182CD4D79AD200BD02") &&
+            Matches(root, "BlockPlacer.exe", "A8509F65F96D4EDC6EDCC1154D872E3967E76D5B35E118339C9706987C5AAA38") &&
+            Matches(root, "BlockPlacer.dll", "721233B2EF38A840BE841C50D642B41F5DDF6CF957A4AAA42123EFEE7D56754A") &&
+            Matches(root, "BlockPlacer.Gameplay.dll", "57257AEEB4F70472A64BEFCB4F6C9C4540125CF652FF0C964E8625C727A83F06") &&
+            Matches(root, "BlockPlacer.View.dll", "BFBAA6A665C889DD72C3D6A0E5E1C3E39323BA649FDA1B941EE6982ABE59702C") &&
             Matches(root, "BlockPlacer.runtimeconfig.json", "96BC2946DFF8790400D652EC7F8DE7BB043E954980D59470C112788B68A1FBD3") &&
-            Matches(root, "BlockPlacer.deps.json", "27C64F46E37CD89B23288511A899ECB495075CAD7CE1798E8C51E6607E70DAFC") &&
-            Matches(root, "SharedAssets.txt", "9897A11040A20BDC2CC255BB5FF8C9B9404A354BC00C7AC5808FBFD54C954470") &&
+            Matches(root, "BlockPlacer.deps.json", "09279608025E91C6E750059D4DA7B15DD3401E3733D754C658BFD6DAEE6672C5") &&
+            Matches(root, "SharedAssets.txt", "7C9E5440BDC773CDE01DAC60B2848FC7BB102DFAB5CCFC810F21130FFBAAF614") &&
             Matches(root, "../../../_Shared/assets/CharacterModels/06d2f5a359f24dad1bfa/anna.street.town", "06D2F5A359F24DAD1BFA67417C95349C140F19283E8A281877F07D815022CD62") &&
             Matches(root, "../../../_Shared/assets/CharacterModels/c4a13725545e47307311/anna.town", "C4A13725545E47307311E5566615EDBBBDA802BBA847FFAF010059C096C01ABC") &&
             Matches(root, "../../../_Shared/assets/CharacterModels/b408e09a9f21d83698d0/cherry.street.town", "B408E09A9F21D83698D0CF57268FCD87F243F9D0184CA37B134F38F73CE5E3CF") &&
@@ -493,9 +493,9 @@ public sealed class BlockPlacerLauncher : ICapriMod
             Matches(root, "../../../_Shared/assets/CharacterBadges/113d9a833a620cca4a0c/vas-wardrobe.jpg", "113D9A833A620CCA4A0C4216F05F306A0DF3075B34F4491E41A2716EE47FF175") &&
             Matches(root, "../../../_Shared/assets/CharacterBadges/be6401126a6d7f82ebac/vas.alpha", "BE6401126A6D7F82EBAC2BD9064EB0591BB2C7202398FBE1EB835A5FD34B0CC9") &&
             Matches(root, "../../../_Shared/assets/CharacterBadges/3c97a12cc83f9cc0ba94/vas.jpg", "3C97A12CC83F9CC0BA94207B164A81ACE9A1DB9A5131F5FFB56A4C149803BEC0") &&
-            Matches(root, "../../../_Shared/assets/Residents/64853d9b0678050bb640/agency.json", "64853D9B0678050BB64072640DC2196518F1FC3D1027E60D4DAB78A51554BFD0") &&
-            Matches(root, "../../../_Shared/assets/Residents/e93845c4b3a09e407d7a/censored.json", "E93845C4B3A09E407D7AA6C23CFDA57492C7B81CEDE42280973C7EE084D64103") &&
-            Matches(root, "../../../_Shared/assets/Residents/6d6f88e03125aaaf071c/interests.json", "6D6F88E03125AAAF071C3DF25B40E49222A70E10E430CDA5A4755A7E0CF9995D") &&
+            Matches(root, "../../../_Shared/assets/Residents/e5a09139df81d6961cca/agency.json", "E5A09139DF81D6961CCAF936F61E4888FFC7E99DF43F4E9BE6221A7B25155229") &&
+            Matches(root, "../../../_Shared/assets/Residents/c219de33c14ddb557b4d/censored.json", "C219DE33C14DDB557B4D288E7D1698CB6A9DC26C17BB9CDC0532085F88E5D575") &&
+            Matches(root, "../../../_Shared/assets/Residents/ceed2f0a2744ed45f561/interests.json", "CEED2F0A2744ED45F561BFAA8B96465CD2FA4D4D0A3296F08A546097437128F4") &&
             Matches(root, "../../../_Shared/assets/CharacterSheets/94f9c5937e2e49577ac8/dive-walk-anna.png", "94F9C5937E2E49577AC8A9C1EFD2DAE4017FC91966E66DEE884734402FEDB12F") &&
             Matches(root, "../../../_Shared/assets/CharacterSheets/a6795f6e0bc03efd8f17/dive-walk-cherry.png", "A6795F6E0BC03EFD8F17364A1DF255B4CE30675EEE873A00ED9561E8668EC031") &&
             Matches(root, "../../../_Shared/assets/CharacterSheets/4085bf97441608378203/dive-walk-chesa.png", "4085BF97441608378203E89CA6B7F16DBC25293480ED3C5CE48F2AA5124C0062") &&
@@ -529,7 +529,7 @@ public sealed class BlockPlacerLauncher : ICapriMod
         try
         {
             if (Running(true)) return;
-            string root = Path.Combine(host.Folder, "game-d55ecdb2e14ac39be83d");
+            string root = Path.Combine(host.Folder, "game-467d64b721e8a66ab90b");
             if (!Verified(root)) throw new InvalidDataException();
             Process.Start(LaunchInfo(root, host.Name)).Dispose();
         }

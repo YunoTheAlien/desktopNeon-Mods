@@ -7,20 +7,14 @@ Browse mods reads this directory. As the new mods design moves on, older mods co
 
 ## Installing the current games
 
-Update to DesktopNeon 0.10.627 before choosing Update mods. BlockPlacer 0.10.044 and Neoni Town 1.0.1 use the
-x64 .NET 10 Desktop Runtime. Each installs independently. DesktopNeon joins and checks the three download parts
-for BlockPlacer and Town automatically. Existing browser saves stay separate.
+Update DesktopNeon on Windows first, then choose **Update mods**.
 
-Neoni House 2.117.2 replaces Neoni and the separate Neoni House game from v1.11, which is no longer listed: her
-home, Tamagotchi mode and her dreams in one mod, at mod API 38. Her 3D printing book says what OpenSCAD is, and odd
-jobs keep her at the kitchen counter. Neoni Town is the walk-around game and has the dive icon.
+- **DragonStory 0.2.4** keeps track of your campaign goals between encounters. Install **MapMaker 0.5.2** alongside it for battle maps.
+- **BlockPlacer 0.10.045** requires the x64 .NET 10 Desktop Runtime. DesktopNeon downloads and checks all three parts automatically. Browser saves stay separate.
+- **Neoni House 2.117.8** uses mod API 39. Install the listing called Neoni House to get the home, Tamagotchi mode and dreams together. Town and Dive have retired. Your existing saves stay on your PC.
+- **Circuit designer 0.2.2** is a Windows preview. Enable it in Mods and open it from Learning to simulate circuits and lay out PCBs. Hardware flashing is unavailable.
 
-BlockPlacer's game in v1.13: Q drops the held item, shift + Q the stack, dragging out of the bag drops it on the
-ground, ctrl + click splits a stack and the mouse wheel sets how many the cursor holds. Creatures beyond the start
-area come in families by rarity, kept apart and renewed each in-game day.
-
-Circuit designer 0.2.0 is a Windows preview. Enable it in Mods and open it from Learning to try circuit simulation
-and PCB layout. Hardware flashing is unavailable.
+The **Senka** and **Yuno** model updates are both version 1.0.3. Update mods to install the new versions of the models you already have.
 
 Download from the latest GitHub release. The checked-in release folder is a snapshot of v1.9.
 The catalogue lists all release assets, including artwork, game archives and model packs distributed separately.
@@ -78,11 +72,10 @@ A split mod has one row in `mods-tree.json` with its original name, byte count a
 The row's `manifest` field holds the SHA-256 of `<filename>.manifest.json`. Its fields are `format` (1), `file`,
 `size`, `partSize` in bytes and `parts`, an ordered array of SHA-256 hashes for `.part001`, `.part002` and so on.
 Only the last part may be shorter. The limits are 10,000 bytes per manifest, 128 parts, 45 MB per part and 96 MiB per
-ordinary mod or page. The BlockPlacer and Neoni Town game archives can each reach 192 MiB. A mod's `art.zip` may reach 1 GiB in parts; past 96 MiB it is always sent in parts, named
+ordinary mod or page. The BlockPlacer game archive can reach 192 MiB. Artwork can reach 1 GiB and uses the filename
 `<folder>-art.zip` like every file beside a mod.
 
-Neoni's `art.zip` is not committed: DesktopNeon's build writes it, and it is laid in `mods/neoni/` before
-`make-tree.py`, so the tree lists its hash and size and the release carries it in parts.
+The DesktopNeon build creates the Neoni House art archive. Place it in the Neoni mod folder before building the tree so the directory records the matching hash and size. Keep the archive out of Git.
 
 Older clients skip entries of type `multipart`. When choosing smaller parts, `--keep-whole` can also keep a copy
 of the complete file with type `blob` up to 45 MB. Larger files always ship as parts. Upload the selected output

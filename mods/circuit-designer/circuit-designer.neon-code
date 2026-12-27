@@ -1,7 +1,7 @@
 // capri-mod: 1
 // id: circuit-designer
 // name: Circuit designer
-// version: 0.2.0
+// version: 0.2.2
 // author: Yuno
 // description: Design circuits, route PCBs, measure traces and simulate beginner Uno and ESP32 sketches on Windows.
 // requires: api 12
@@ -20,13 +20,15 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 #if !STANDALONE
-using CapriDesktop;
+using DesktopNeon;
 #endif
 
 namespace CircuitLab
 {
     internal class Ink
     {
+        public Color Faint, Brim, Glow, Hot, Cyan, Rose;
+        public Color Tone(int r,int g,int b) { return Color.FromArgb(r,g,b); }
         public Color Ground, Panel, Well, Rule, Text, Dim, Active, Live, Warn, Blue;
         public Ink(Func<string,Color,Color> tint)
         {
@@ -40,6 +42,12 @@ namespace CircuitLab
             Live=tint("Current",Color.FromArgb(96,231,168));
             Warn=tint("Warnings",Color.FromArgb(255,128,104));
             Blue=tint("Bottom copper",Color.FromArgb(131,167,255));
+            Faint=tint("Frame icons",Color.FromArgb(146,130,140));
+            Brim=tint("Frame edge",Color.FromArgb(120,30,44));
+            Glow=tint("Frame title",Color.FromArgb(54,14,26));
+            Hot=tint("Frame accent",Color.FromArgb(232,66,70));
+            Cyan=tint("Frame lights",Color.FromArgb(94,240,246));
+            Rose=tint("Title text",Color.FromArgb(255,93,102));
         }
     }
 #if STANDALONE
@@ -53,22 +61,31 @@ namespace CircuitLab
         }
     }
 #else
-    public class CircuitDesigner : ICapriMod
+    public class CircuitDesigner : INeonMod
     {
         Bench window;
         Ink palette;
-        ICapriHost host;
-        public void Start(ICapriHost h)
+        INeonHost host;
+        public void Start(INeonHost h)
         {
             host=h;
             Colours();
             h.Ui.ColoursChanged+=Colours;
-            h.Mainframe.AddTile("Circuit designer","chip",delegate {
-                if(window==null||window.IsDisposed) window=new Bench(palette,h.Folder);
-                window.Show();
-                if(window.WindowState==FormWindowState.Minimized) window.WindowState=FormWindowState.Normal;
-                window.Activate();
-            });
+            h.Mainframe.AddTile("Circuit designer","chip",OpenBench);
+            h.Mods.Received+=FromHouse;
+        }
+        void FromHouse(string from,string topic,string data)
+        {
+            if(from!="neoni"||topic!="house computer open"||data!="") return;
+            OpenBench();
+            host.Mods.SendTo(from,"house computer opened","");
+        }
+        void OpenBench()
+        {
+            if(window==null||window.IsDisposed) window=new Bench(palette,host.Folder);
+            window.Show();
+            if(window.WindowState==FormWindowState.Minimized) window.WindowState=FormWindowState.Normal;
+            window.Activate();
         }
         void Colours()
         {
@@ -78,6 +95,7 @@ namespace CircuitLab
         public bool Heard(string words) { return false; }
         public void Stop()
         {
+            host.Mods.Received-=FromHouse;
             host.Ui.ColoursChanged-=Colours;
             if(window!=null&&!window.IsDisposed) window.Shutdown();
         }
@@ -1292,10 +1310,9 @@ namespace CircuitLab
             ink=palette; folder=path;
             AutoScaleMode=AutoScaleMode.None;
             StartPosition=FormStartPosition.CenterScreen;
-            MinimumSize=new Size(1040,680);
-            ClientSize=new Size(1440,900);
+            SetupFrame();
             Font=small;KeyPreview=true;
-            Controls.AddRange(new Control[]{bar,left,inspector,sheet,dock,footer});
+            workspace.Controls.AddRange(new Control[]{bar,left,inspector,sheet,dock,footer});
             bar.Height=60;bar.Dock=DockStyle.Top;
             footer.Height=32;footer.Dock=DockStyle.Bottom;
             var pcb=TextKey(bar,"PCB  ↗",12,12,82,()=>BoardMode(true));
@@ -1424,7 +1441,7 @@ namespace CircuitLab
                 origin=new Point(e.X-(int)(p.X*zoom),e.Y-(int)(p.Y*zoom));RefreshView();
             };
             timer.Tick+=delegate { Step(); };
-            Resize+=delegate { Arrange(); };
+            workspace.Resize+=delegate { Arrange(); };
             FormClosing+=delegate(object s,FormClosingEventArgs e){ if(!shutting&&!MayLeave())e.Cancel=true; };
             FormClosed+=delegate { timer.Stop(); };
             Arrange();
@@ -1434,19 +1451,19 @@ namespace CircuitLab
         }
         void Arrange()
         {
-            int h=ClientSize.Height-92,w=ClientSize.Width-222-256;
-            left.SetBounds(0,60,218,h);inspector.SetBounds(ClientSize.Width-254,60,254,h);
+            int h=workspace.ClientSize.Height-92,w=workspace.ClientSize.Width-222-256;
+            left.SetBounds(0,60,218,h);inspector.SetBounds(workspace.ClientSize.Width-254,60,254,h);
             int dh=Math.Min(234,h/3);
             sheet.SetBounds(220,62,w,h-dh-5);
             dock.SetBounds(220,60+h-dh,w,dh);
             ArrangeBoard(w,h);
-            scale.Left=ClientSize.Width-236;status.Width=scale.Left-25;
+            scale.Left=workspace.ClientSize.Width-236;status.Width=scale.Left-25;
         }
         protected override void Dispose(bool disposing)
         {
             if(disposing) { timer.Dispose(); tips.Dispose();scope.Dispose();meterText.Dispose(); }
             base.Dispose(disposing);
-            if(disposing) { resistorArt.Dispose();glyph.Dispose();small.Dispose();bold.Dispose();mono.Dispose(); }
+            if(disposing) { captionFont.Dispose();resistorArt.Dispose();glyph.Dispose();small.Dispose();bold.Dispose();mono.Dispose(); }
         }
         internal void Shutdown()
         {
@@ -1460,9 +1477,9 @@ namespace CircuitLab
         }
         public void Recolour(Ink value)
         {
-            ink=value;BackColor=ink.Rule;
+            ink=value;workspace.BackColor=ink.Rule;RefreshFrame();
             foreach(var rail in new[]{library.Bar,layers.Bar,inspector.Bar,editor.Down,editor.Across,serial.Down,serial.Across})rail.Palette=value;
-            foreach(Control root in Controls)
+            foreach(Control root in workspace.Controls)
             {
                 root.BackColor=ink.Panel;root.ForeColor=ink.Text;
                 var popup=root as Rows;
@@ -1638,6 +1655,148 @@ namespace CircuitLab
                     Line(g,colour,2,5+(i-1)*2,center-(int)(22*data[i-1]/range),5+i*2,center-(int)(22*data[i]/range));
                 Caption(g,data.Count==0?"—":volts?Voltage(peak):Current(peak),small,colour,volts?53:158,131);
             }
+        }
+    }
+}
+
+namespace CircuitLab
+{
+    // The build joins the same rail geometry used by the host. No reflection
+    // into DesktopNeon: standalone and installed copies paint the same frame.
+    internal sealed partial class RailPainter
+    {
+        readonly Ink Neon;
+        internal RailPainter(Ink ink) { Neon=ink; }
+
+        internal Region Outline(Size size)
+        {
+            using(var path=new GraphicsPath())
+            {
+                path.AddPolygon(Cut(0,0,size.Width,size.Height,CornerCut));
+                return new Region(path);
+            }
+        }
+        internal void Paint(Graphics g,Size size)
+        {
+            var state=g.Save();
+            g.SmoothingMode=SmoothingMode.AntiAlias;
+            g.TranslateTransform(-Outside,-Outside);
+            float w=size.Width+Outside*2,h=size.Height+Outside*2;
+            using(var hole=new GraphicsPath())
+            {
+                hole.AddPolygon(Cut(27,27,w-54,h-54,13));
+                g.SetClip(hole,CombineMode.Exclude);
+                Rails(g,w,h);
+            }
+            g.Restore(state);
+        }
+    }
+
+    internal partial class Bench
+    {
+        readonly Panel workspace=new Panel();
+        readonly Font captionFont=new Font("Bahnschrift Condensed",22,FontStyle.Regular,GraphicsUnit.Pixel);
+        Button closeKey,restoreKey,hideKey;
+        RailPainter frame;
+
+        Button WindowKey(string name,string glyph,Action click)
+        {
+            var key=new Button { AccessibleName=name, Text=glyph, TabStop=false,
+                Font=this.glyph, FlatStyle=FlatStyle.Flat, Size=new Size(28,26),
+                UseVisualStyleBackColor=false };
+            key.FlatAppearance.BorderSize=0;
+            key.Click+=delegate { click(); };
+            tips.SetToolTip(key,name);
+            Controls.Add(key);
+            return key;
+        }
+
+        void SetupFrame()
+        {
+            DoubleBuffered=ResizeRedraw=true;
+            FormBorderStyle=FormBorderStyle.None;
+            Controls.Add(workspace);
+            closeKey=WindowKey("Close","\ue8bb",Close);
+            restoreKey=WindowKey("Maximise","\ue922",ToggleSize);
+            hideKey=WindowKey("Minimise","\ue921",()=>WindowState=FormWindowState.Minimized);
+            RefreshFrame();
+            var area=Screen.FromPoint(Cursor.Position).WorkingArea;
+            MinimumSize=new Size(1070,726);
+            ClientSize=new Size(Math.Min(1480,area.Width),Math.Min(976,area.Height));
+            SizeChanged+=delegate { LayoutFrame(); };
+            LayoutFrame();
+        }
+        void ToggleSize()
+        {
+            if(WindowState==FormWindowState.Maximized) WindowState=FormWindowState.Normal;
+            else
+            {
+                MaximizedBounds=Screen.FromControl(this).WorkingArea;
+                WindowState=FormWindowState.Maximized;
+            }
+        }
+        void LayoutFrame()
+        {
+            if(WindowState==FormWindowState.Minimized || ClientSize.Width<200 || ClientSize.Height<100)return;
+            bool full=WindowState==FormWindowState.Maximized;
+            Region=full?null:frame.Outline(ClientSize);
+            closeKey.Location=new Point(ClientSize.Width-50,21);
+            restoreKey.Location=new Point(closeKey.Left-32,21);
+            hideKey.Location=new Point(restoreKey.Left-32,21);
+            restoreKey.AccessibleName=full?"Restore":"Maximise";
+            restoreKey.Text=full?"\ue923":"\ue922";
+            tips.SetToolTip(restoreKey,restoreKey.AccessibleName);
+            workspace.SetBounds(20,56,ClientSize.Width-40,ClientSize.Height-76);
+        }
+        void RefreshFrame()
+        {
+            frame=new RailPainter(ink);
+            BackColor=ink.Glow;
+            foreach(var key in new[]{hideKey,restoreKey,closeKey})
+            {
+                key.BackColor=ink.Glow;key.ForeColor=ink.Faint;
+                key.FlatAppearance.MouseOverBackColor=ink.Brim;
+            }
+            Invalidate();
+        }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            if(frame==null || Width<200 || Height<100)return;
+            frame.Paint(e.Graphics,Size);
+            TextRenderer.DrawText(e.Graphics,Text,captionFont,new Rectangle(26,16,hideKey.Left-32,36),
+                ink.Rose,TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|
+                TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix);
+        }
+        protected override void OnTextChanged(EventArgs e)
+        {
+            base.OnTextChanged(e);
+            Invalidate(new Rectangle(20,16,Width,36));
+        }
+        // Keep the normal Windows move/resize behaviour on a drawn caption.
+        internal int FrameHit(Point p)
+        {
+            if(WindowState!=FormWindowState.Maximized)
+            {
+                int w=ClientSize.Width,h=ClientSize.Height;
+                if(p.Y<19 && p.X<19)return 13;
+                if(p.Y<19 && p.X>=w-19)return 14;
+                if(p.Y>=h-19 && p.X<19)return 16;
+                if(p.Y>=h-19 && p.X>=w-19)return 17;
+                if(p.X<7)return 10;
+                if(p.X>=w-7)return 11;
+                if(p.Y<7)return 12;
+                if(p.Y>=h-7)return 15;
+            }
+            return p.Y<56 && !closeKey.Bounds.Contains(p) && !hideKey.Bounds.Contains(p)
+                && !restoreKey.Bounds.Contains(p)?2:1;
+        }
+        protected override void WndProc(ref Message m)
+        {
+            base.WndProc(ref m);
+            if(m.Msg!=0x84 || m.Result!=(IntPtr)1 || hideKey==null)return;
+            int xy=unchecked((int)m.LParam.ToInt64());
+            m.Result=(IntPtr)FrameHit(PointToClient(new Point(unchecked((short)xy),xy>>16)));
         }
     }
 }
@@ -2058,9 +2217,9 @@ namespace CircuitLab
                 var rows=new Rows{BackColor=ink.Well,ForeColor=ink.Text,ItemHeight=30};
                 rows.Bar.Palette=ink;
                 rows.Items.AddRange(items.Cast<object>());
-                var at=PointToClient(button.PointToScreen(new Point(0,button.Height+2)));
+                var at=workspace.PointToClient(button.PointToScreen(new Point(0,button.Height+2)));
                 int h=Math.Min(240,rows.Items.Count*30);
-                if(at.Y+h>ClientSize.Height)at.Y-=h+button.Height+4;
+                if(at.Y+h>workspace.ClientSize.Height)at.Y-=h+button.Height+4;
                 rows.SetBounds(at.X,at.Y,width,h);
                 rows.DrawItem+=delegate(object sender,DrawItemEventArgs e){
                     bool selected=e.Index==rows.SelectedIndex;
@@ -2078,7 +2237,7 @@ namespace CircuitLab
                 rows.LostFocus+=delegate {
                     if(!rows.IsDisposed && !rows.Disposing)BeginInvoke((Action)delegate { if(!rows.ContainsFocus)rows.Dispose(); });
                 };
-                Controls.Add(rows);rows.BringToFront();rows.Focus();
+                workspace.Controls.Add(rows);rows.BringToFront();rows.Focus();
             });
         }
         bool MayLeave()
@@ -2747,7 +2906,7 @@ namespace CircuitLab
         }
         void SetupBoard()
         {
-            Controls.AddRange(new Control[]{boardSheet,boardBar});
+            workspace.Controls.AddRange(new Control[]{boardSheet,boardBar});
             boardSheet.Visible=boardBar.Visible=false;
             boardSheet.AllowDrop=true;
             boardSheet.DragEnter+=delegate(object s,DragEventArgs e){if(pending!=null)e.Effect=DragDropEffects.Copy;};
@@ -2764,7 +2923,7 @@ namespace CircuitLab
         }
         void ArrangeBoard(int w,int h)
         {
-            boardBar.SetBounds(0,0,ClientSize.Width,60);
+            boardBar.SetBounds(0,0,workspace.ClientSize.Width,60);
             boardSheet.SetBounds(220,62,w,h-3);
             LayoutTools();
         }
@@ -3438,8 +3597,8 @@ namespace CircuitLab
         {
             CloseTools();
             var box=customize=new Panel{BackColor=ink.Panel,Width=455,Height=454};
-            Controls.Add(box);box.BringToFront();
-            box.Location=new Point(ClientSize.Width-box.Width-10,62);
+            workspace.Controls.Add(box);box.BringToFront();
+            box.Location=new Point(workspace.ClientSize.Width-box.Width-10,62);
             int index=strips.IndexOf(target);
             LabelAt(box,new Label(),index==0?"PCB TOOLBAR":"QUICK TOOLS   "+index,16,10,190,30).Font=bold;
             var plus=TextKey(box,"+  Panel",211,8,88,()=>{
@@ -3543,7 +3702,7 @@ namespace CircuitLab
             foreach(var t in strips.Skip(1))
                 t.Panel.Location=new Point(Math.Max(0,Math.Min(t.Location.X,boardSheet.Width-t.Panel.Width)),
                     Math.Max(0,Math.Min(t.Location.Y,boardSheet.Height-t.Panel.Height)));
-            if(customize!=null)customize.Left=ClientSize.Width-customize.Width-10;
+            if(customize!=null)customize.Left=workspace.ClientSize.Width-customize.Width-10;
         }
         void RefreshTools()
         {
@@ -3874,4 +4033,151 @@ namespace CircuitLab
     }
 }
 
+namespace CircuitLab { internal sealed partial class RailPainter {
+private const float Outside = 12;
+
+        private Color C(int rgb) { return Neon.Tone((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255); }
+
+        private void Line(Graphics g, Color c, float w, float x, float y, float a, float b)
+        {
+            using (Pen p = new Pen(c, w)) g.DrawLine(p, x, y, a, b);
+        }
+
+        private PointF[] Points(params float[] v)
+        {
+            PointF[] p = new PointF[v.Length / 2];
+            for (int i = 0; i < p.Length; i++) p[i] = new PointF(v[2 * i], v[2 * i + 1]);
+            return p;
+        }
+
+        private PointF[] Cut(float x, float y, float w, float h, float r)
+        {
+            return Points(x + r, y, x + w - r, y, x + w, y + r, x + w, y + h - r, x + w - r, y + h, x + r, y + h, x, y + h - r, x, y + r);
+        }
+
+        // A plate of brushed metal: a drop shadow, a top-lit fill, fine brush strokes, a dark rim and lit upper edges.
+        private void Metal(Graphics g, PointF[] pts, Color bright, Color dark, bool brush)
+        {
+            using (GraphicsPath path = new GraphicsPath())
+            {
+                path.AddPolygon(pts);
+                RectangleF r = path.GetBounds();
+                if (r.Width < 1 || r.Height < 1) return;
+                GraphicsState save = g.Save();
+                g.TranslateTransform(0, 2);
+                using (Brush b = new SolidBrush(Color.FromArgb(190, 0, 0, 0))) g.FillPath(b, path);
+                g.Restore(save);
+                using (LinearGradientBrush grad = new LinearGradientBrush(r, bright, dark, 90f)) g.FillPath(grad, path);
+                if (brush)
+                {
+                    save = g.Save();
+                    g.SetClip(path, CombineMode.Intersect);
+                    Random random = new Random((int)r.Width * 31);
+                    using (Pen p = new Pen(Color.White, .6f))
+                        for (int i = 0; i < (int)(r.Width * r.Height / 23); i++)
+                        {
+                            float x = r.X + random.Next((int)r.Width), y = r.Y + random.Next((int)r.Height);
+                            p.Color = Color.FromArgb(random.Next(2, 9), i % 2 == 0 ? Color.White : Color.Black);
+                            g.DrawLine(p, x - 12, y, x + 12, y);
+                        }
+                    g.Restore(save);
+                }
+                using (Pen p = new Pen(C(0x010508), 2)) g.DrawPath(p, path);
+                for (int i = 0; i < pts.Length; i++)
+                {
+                    PointF a = pts[i], b = pts[(i + 1) % pts.Length];
+                    bool highlight = b.X - a.X > b.Y - a.Y;
+                    Line(g, highlight ? Color.FromArgb(108, Neon.Faint) : Color.FromArgb(165, 0, 4, 10), 1, a.X, a.Y, b.X, b.Y);
+                }
+            }
+        }
+
+        private void Fastener(Graphics g, float x, float y, float r)
+        {
+            using (Pen p = new Pen(Color.FromArgb(110, 200, 228, 245), 1)) g.DrawEllipse(p, x - r, y - r + 1, 2 * r, 2 * r);
+            g.FillEllipse(Brushes.Black, x - r, y - r, 2 * r, 2 * r);
+            r *= .76f;
+            using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(x - r, y - r, 2 * r, 2 * r), C(0xdfcbd0), C(0x261723), 80f)) g.FillEllipse(b, x - r, y - r, 2 * r, 2 * r);
+            Line(g, C(0x0b141c), 1, x - r * .57f, y + r * .44f, x + r * .57f, y - r * .44f);
+        }
+
+        private void LightStrip(Graphics g, float x, float y, float x2, float y2, Color hue)
+        {
+            Line(g, C(0x03080a), 6, x, y, x2, y2);
+            for (int i = 10; i >= 4; i -= 2) Line(g, Color.FromArgb(15, hue), i, x, y, x2, y2);
+            Line(g, hue, 2, x, y, x2, y2);
+            Line(g, Color.FromArgb(190, 235, 255, 255), .65f, x, y - .45f, x2, y2 - .45f);
+        }
+
+        // A section's band: a bevelled metal plate, the red notch at its left, a fastener and a short cyan line at its right.
+        // Unscaled numbers are at 100%; s scales them.
+        
+internal const float CornerCut = 36 - 2 * Outside;
+        // How far in from a window's sides its rails reach, at 100%: plates and bands stay inside this.
+        internal const float Inside = 20;
+
+        // How far down the title bar's plate reaches, at 100%. Its face is tall enough that the title's keys, 20 to 42, sit inside it.
+        internal const int HeaderTall = 52;
+        // The title plate's top and bottom, at 100%: its face one row gap under the top rail and over TOOLS and a
+        // settings group's plate.
+        private const float HeaderPlateTop = 18, HeaderPlateBottom = 56;
+
+        private void Corner(Graphics g, float w, float h, bool right, bool bottom)
+        {
+            GraphicsState state = g.Save();
+            g.TranslateTransform(right ? w - 1 : 0, bottom ? h - 1 : 0);
+            g.ScaleTransform(right ? -1 : 1, bottom ? -1 : 1);
+            PointF[] shape = Points(6, 30, 30, 6, 100, 6, 100, 13, 87, 25, 40, 25, 25, 40, 25, 79, 13, 91, 6, 91);
+            Metal(g, shape, Neon.Brim, Neon.Glow, true);
+            Line(g, C(0x200916), 1.4f, 31, 9, 9, 31);
+            Fastener(g, 17, 44, 4.2f);
+            Fastener(g, 45, 16, 4.2f);
+            Fastener(g, 80, 16, 3.5f);
+            LightStrip(g, 10, 59, 10, 81, Neon.Hot);
+            Line(g, Neon.Hot, 1, 31, 7, 93, 7);
+            Line(g, Neon.Hot, 1, 7, 31, 31, 7);
+            g.Restore(state);
+        }
+
+        private void Rails(Graphics g, float w, float h)
+        {
+            Metal(g, Cut(9, 9, w - 19, h - 19, 25), C(0x422636), C(0x110e19), true);
+            Metal(g, Cut(18, 18, w - 37, h - 37, 19), C(0x08060a), C(0x482030), false);
+            Metal(g, Cut(23, 23, w - 47, h - 47, 16), C(0x221320), C(0x0a0a10), false);
+            for (int i = 0; i < 2; i++)
+            {
+                GraphicsState t = g.Save();
+                if (i == 1) { g.TranslateTransform(0, h - 1); g.ScaleTransform(1, -1); }
+                float c = w / 2;
+                Metal(g, Points(49, 9, c - 112, 9, c - 101, 6, c + 101, 6, c + 112, 9, w - 49, 9, w - 49, 20, c + 104, 20, c + 98, 15, c - 98, 15, c - 104, 20, 49, 20), C(0x472131), C(0x150e1a), true);
+                LightStrip(g, c - 50, 18, c + 50, 18, Neon.Cyan);
+                for (int j = 0; j < 5; j++)
+                {
+                    float x = 115 + 8 * j;
+                    Line(g, C(0x0b060d), 4, x, 17, x + 5, 11);
+                    Line(g, C(0x0b060d), 4, w - x - 5, 17, w - x, 11);
+                }
+                if (w > 550)
+                    for (int j = 0; j < 2; j++)
+                    {
+                        Fastener(g, c - 132 - j * 17, 14, 2.9f);
+                        Fastener(g, c + 132 + j * 17, 14, 2.9f);
+                    }
+                g.Restore(t);
+                t = g.Save();
+                if (i == 1) { g.TranslateTransform(w - 1, 0); g.ScaleTransform(-1, 1); }
+                float m = h / 2;
+                Metal(g, Points(10, 57, 21, 57, 21, m - 96, 17, m - 86, 17, m + 86, 21, m + 96, 21, h - 57, 10, h - 57, 10, m + 136, 7, m + 130, 7, m - 130, 10, m - 136), C(0x4a2c39), C(0x1c1220), true);
+                LightStrip(g, 19, m - 62, 19, m + 62, Neon.Cyan);
+                Fastener(g, 14, m - 110, 3);
+                Fastener(g, 14, m + 110, 3);
+                g.Restore(t);
+            }
+            for (int i = 0; i < 4; i++) Corner(g, w, h, i % 2 == 1, i > 1);
+        }
+
+        // The window's edge: the rails, corners and light strips, drawn once per size, scale and colours with the middle
+        // left clear, so whatever is painted under it shows through.
+        
+} }
 namespace CircuitLab { internal static class Art { internal const string Resistor = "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"; } }

@@ -39,7 +39,7 @@
       "name": "BlockPlacer (C#)",
       "kind": "code",
       "author": "Yuno",
-      "about": "Native Windows 0.10.044. Requires .NET 10 Desktop Runtime (x64). Explore Riverside, build railways and tame wildlife. Browser saves stay separate."
+      "about": "Native Windows 0.10.045. Requires .NET 10 Desktop Runtime (x64). Explore Riverside, build railways and tame wildlife. Browser saves stay separate."
     },
     {
       "folder": "business-suit",
@@ -456,14 +456,6 @@
       "kind": "code",
       "author": "Yuno",
       "about": "Her pet game grown into her home: Tamagotchi as it is, and Neoni House, her home, where she orders her groceries online, keeps a fridge, cooks, keeps hens and her books, and saves her own pocket money for things she wants."
-    },
-    {
-      "folder": "neoni-town",
-      "file": "neoni-town.neon-code",
-      "name": "Neoni Town",
-      "kind": "code",
-      "author": "Yuno",
-      "about": "Explore the village and get to know the residents. Requires the Windows x64 .NET 10 Desktop Runtime."
     },
     {
       "folder": "nicknames",
