@@ -338,6 +338,14 @@
       "about": "A playful moon visitor with a bright voice, flowing sleeves and rabbit shoes."
     },
     {
+      "folder": "kapri",
+      "file": "kapri.neon-skin",
+      "name": "Kapri",
+      "kind": "skin",
+      "author": "Yuno",
+      "about": "Human Kapri in her black biker jacket and neon boots, with three rotating seats."
+    },
+    {
       "folder": "kintsugi-porcelain",
       "file": "kintsugi-porcelain.capri-skin",
       "name": "Kintsugi Porcelain",
