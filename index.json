@@ -39,7 +39,7 @@
       "name": "BlockPlacer (C#)",
       "kind": "code",
       "author": "Yuno",
-      "about": "Native Windows 0.10.045. Requires .NET 10 Desktop Runtime (x64). Explore Riverside, build railways and tame wildlife. Browser saves stay separate."
+      "about": "Native Windows 0.10.047. Requires .NET 10 Desktop Runtime (x64). Explore Riverside, build railways and tame wildlife. Browser saves stay separate."
     },
     {
       "folder": "business-suit",
@@ -808,6 +808,14 @@
       "kind": "skin",
       "author": "Yuno",
       "about": "Zero, a pink-haired girl with two small red horns and a white hairband, in a red uniform jacket and white boots, her own drawn frames for every animation, with Neon's movement."
+    },
+    {
+      "folder": "enre",
+      "file": "enre.neon-skin",
+      "kind": "skin",
+      "name": "Enre",
+      "author": "Yuno",
+      "about": "Enre in her cobalt track jacket, star headphones and cyan-striped thigh-highs."
     }
   ]
 }

@@ -1,13 +1,13 @@
 // capri-mod: 1
 // id: block-placer
 // name: BlockPlacer (C#)
-// version: 0.10.045
+// version: 0.10.047
 // author: Yuno
-// description: Native Windows 0.10.045. Requires .NET 10 Desktop Runtime (x64). Explore Riverside, build railways and tame wildlife. Browser saves stay separate.
+// description: Native Windows 0.10.047. Requires .NET 10 Desktop Runtime (x64). Explore Riverside, build railways and tame wildlife. Browser saves stay separate.
 // requires: api 36
 // kind: app
 // section: fun
-// game: 467d64b721e8a66ab90b57c5d779c3bbb25e979cd7003ee86b5c2887cfa77da1
+// game: 23a4e906920b24a505a72cfa50ea8c01cf82c2fcdc4d7a76d11dd301a6a997bc
 // game-art: Models/anna.street.town 06d2f5a359f24dad1bfa67417c95349c140f19283e8a281877f07d815022cd62
 // game-art: Models/anna.town c4a13725545e47307311e5566615edbbbda802bba847ffaf010059c096c01abc
 // game-art: Models/cherry.street.town b408e09a9f21d83698d0cf57268fcd87f243f9d0184ca37b134f38f73ce5e3cf
@@ -244,6 +244,13 @@ using DesktopNeon;
 public sealed class BlockPlacerLauncher : INeonMod
 {
     private INeonHost host;
+    private Action<int, string> companion;
+
+    // Optional host hook. Older desktops still start the same verified game.
+    public void BindCompanion(Action<int, string> register)
+    {
+        if (host == null && companion == null) companion = register;
+    }
 
     public void Start(INeonHost api)
     {
@@ -282,12 +289,12 @@ public sealed class BlockPlacerLauncher : INeonMod
     internal static bool Verified(string root)
     {
         return Directory.GetFiles(root).Length == 7 &&
-            Matches(root, "BlockPlacer.exe", "A8509F65F96D4EDC6EDCC1154D872E3967E76D5B35E118339C9706987C5AAA38") &&
-            Matches(root, "BlockPlacer.dll", "721233B2EF38A840BE841C50D642B41F5DDF6CF957A4AAA42123EFEE7D56754A") &&
-            Matches(root, "BlockPlacer.Gameplay.dll", "57257AEEB4F70472A64BEFCB4F6C9C4540125CF652FF0C964E8625C727A83F06") &&
-            Matches(root, "BlockPlacer.View.dll", "BFBAA6A665C889DD72C3D6A0E5E1C3E39323BA649FDA1B941EE6982ABE59702C") &&
+            Matches(root, "BlockPlacer.exe", "F3966A3C33A377581C03BC9980E3929D059A5C7403ACC779A21A0E04FC7D3582") &&
+            Matches(root, "BlockPlacer.dll", "6D67090D53CDE2C56F2D5D9A88965F09F3A6B5358BAB92FC5E8B0F5C2044E548") &&
+            Matches(root, "BlockPlacer.Gameplay.dll", "D0E313262A82A3B82547CC483B020AB8AF9D9EF9623DA9C3F0A3B903DE5538CA") &&
+            Matches(root, "BlockPlacer.View.dll", "DB3AC6948EB1E0F90267CF4C0A00E595A72845A257DF6866603BA5A991EFD0BF") &&
             Matches(root, "BlockPlacer.runtimeconfig.json", "96BC2946DFF8790400D652EC7F8DE7BB043E954980D59470C112788B68A1FBD3") &&
-            Matches(root, "BlockPlacer.deps.json", "09279608025E91C6E750059D4DA7B15DD3401E3733D754C658BFD6DAEE6672C5") &&
+            Matches(root, "BlockPlacer.deps.json", "9CF66A15A9F6AFA2A2BBC7B73F4B0D2E945BC524AD4E2E06055E7770EDAF958B") &&
             Matches(root, "SharedAssets.txt", "7C9E5440BDC773CDE01DAC60B2848FC7BB102DFAB5CCFC810F21130FFBAAF614") &&
             Matches(root, "../../../_Shared/assets/CharacterModels/06d2f5a359f24dad1bfa/anna.street.town", "06D2F5A359F24DAD1BFA67417C95349C140F19283E8A281877F07D815022CD62") &&
             Matches(root, "../../../_Shared/assets/CharacterModels/c4a13725545e47307311/anna.town", "C4A13725545E47307311E5566615EDBBBDA802BBA847FFAF010059C096C01ABC") &&
@@ -529,9 +536,19 @@ public sealed class BlockPlacerLauncher : INeonMod
         try
         {
             if (Running(true)) return;
-            string root = Path.Combine(host.Folder, "game-467d64b721e8a66ab90b");
+            string root = Path.Combine(host.Folder, "game-23a4e906920b24a505a7");
             if (!Verified(root)) throw new InvalidDataException();
-            Process.Start(LaunchInfo(root, host.Name)).Dispose();
+            var start = LaunchInfo(root, host.Name);
+            var pair = companion;
+            string session = Guid.NewGuid().ToString("N");
+            if (pair != null)
+            {
+                start.EnvironmentVariables["DESKTOPNEON_COMPANION_SESSION"] = session;
+                using (var current = Process.GetCurrentProcess())
+                    start.EnvironmentVariables["DESKTOPNEON_COMPANION_PID"] = current.Id.ToString();
+            }
+            using (var game = Process.Start(start))
+                if (pair != null) pair(game.Id, session);
         }
         catch (Exception)
         {
